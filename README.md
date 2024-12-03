@@ -2,9 +2,9 @@
 [![npm](https://img.shields.io/npm/v/pcf-reloader-transformer)](https://www.npmjs.com/package/pcf-reloader-transformer)
 [![build](https://github.com/mkholt/pcf-reloader-transformer/actions/workflows/ci.yml/badge.svg)](https://github.com/mkholt/pcf-reloader-transformer/actions/workflows/ci.yml)
 [![Coverage Status](https://coveralls.io/repos/github/mkholt/pcf-reloader-transformer/badge.svg?branch=main)](https://coveralls.io/github/mkholt/pcf-reloader-transformer?branch=main)
-![Libraries.io dependency status for latest release](https://img.shields.io/librariesio/release/npm/pcf-reloader-transformer)
-![npm](https://img.shields.io/npm/dw/pcf-reloader-transformer)
-![NPM](https://img.shields.io/npm/l/pcf-reloader-transformer)
+[![Libraries.io dependency status for latest release](https://libraries.io/npm/pcf-reloader-transformer)](https://img.shields.io/librariesio/release/npm/pcf-reloader-transformer)
+[![Weekly downloads]((https://img.shields.io/npm/v/pcf-reloader-transformer))](https://img.shields.io/npm/dw/pcf-reloader-transformer)
+[![MIT licensed](https://img.shields.io/npm/v/pcf-reloader-transformer)](https://img.shields.io/npm/l/pcf-reloader-transformer)
 
 Typescript transformation that enabled automatic reloading of PCF Components when embedded on Model-Driven forms in Dynamics 365.
 
@@ -31,8 +31,16 @@ In order to test fully, it is neccessary to include the actual component on a fo
 However, having to fully reload the form on each change quickly gets annoying. Thus the transformer was born.
 
 ## Installation
+
+### Using NPM
 ```sh
 $ npm install -D pcf-reloader-transformer
+$ npx ts-patch i
+```
+
+### Using Yarn
+```sh
+$ yarn add -D pcf-reloader-transformer
 $ npx ts-patch i
 ```
 
@@ -72,11 +80,19 @@ The code expects the [PCF test harness](https://docs.microsoft.com/en-us/powerap
 #### Fiddler
 The easiest way to get the updated bundle on the form is to inject it using Fiddler.
 
-After publishing the component for the first time, an AutoResponder rule on the following format:
+After publishing the component for the first time, add an AutoResponder rule on the following format:
 
-| If request matches...                                                     | then respond with...                                           |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| REGEX:(?insx).+\/WebResources\/cc_(?'namespace'[^.]+)\.([^/]+)\/bundle.js | __sourcedir__\${namespace}\out\controls\${namespace}\bundle.js |
+If request matches...
+```
+REGEX:(?insx).+\/WebResources\/cc_(?'namespace'[^.]+)\.([^/]+)\/bundle.js
+```
+
+then respond
+```
+__sourcedir__\${namespace}\out\controls\${namespace}\bundle.js
+```
+
+Replace `__sourcedir__` with the root of your project.
 
 For details on setting up Fiddler for PCF debugging, see [Microsoft Docs](https://docs.microsoft.com/en-us/powerapps/developer/component-framework/debugging-custom-controls#using-fiddler).
 
