@@ -4,7 +4,7 @@
 [![Coverage Status](https://coveralls.io/repos/github/mkholt/pcf-reloader-transformer/badge.svg?branch=main)](https://coveralls.io/github/mkholt/pcf-reloader-transformer?branch=main)
 [![Libraries.io dependency status for latest release](https://img.shields.io/librariesio/release/npm/pcf-reloader-transformer)](https://libraries.io/npm/pcf-reloader-transformer)
 [![Weekly downloads](https://img.shields.io/npm/dw/pcf-reloader-transformer)](https://www.npmjs.com/package/pcf-reloader-transformer)
-[![MIT licensed](https://img.shields.io/npm/v/pcf-reloader-transformer)](https://www.npmjs.com/package/pcf-reloader-transformer)
+[![MIT licensed](https://img.shields.io/npm/l/pcf-reloader-transformer)](https://github.com/mkholt/pcf-reloader-transformer?tab=MIT-1-ov-file)
 
 Typescript transformation that enabled automatic reloading of PCF Components when embedded on Model-Driven forms in Dynamics 365.
 
