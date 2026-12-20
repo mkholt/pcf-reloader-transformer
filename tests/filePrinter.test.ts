@@ -9,25 +9,19 @@ import {
 } from './utils/codeGeneration';
 
 describe("File Printer", () => {
-	let writeFileSpy: jest.SpyInstance<void, [file: fs.PathOrFileDescriptor, data: string | NodeJS.ArrayBufferView, options?: fs.WriteFileOptions]>
-	let logSpy: jest.SpyInstance<void, string[]>
-
-	beforeAll(() => {
-		writeFileSpy = jest.spyOn(fs, 'writeFileSync').mockImplementation().mockName("writeFileSync")
-		logSpy = jest.spyOn(logger, 'log').mockImplementation().mockName("log")
-	})
+	const writeFileSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {})
+	const logSpy = vi.spyOn(logger, 'log').mockImplementation(() => {})
 
 	beforeEach(() => {
-		jest.clearAllMocks()
+		vi.clearAllMocks()
 	})
 
-	it.each`
-	from				| to
-	${'index.ts'}		| ${'index.generated.ts'}
-	${'index.js'}		| ${'index.generated.js'}
-	${'index.test.ts'}	| ${'index.test.generated.ts'}
-	${'some.file.path'}	| ${'some.file.generated.path'}
-`('can generate path ($from -> $to)', ({ from, to }) => {
+	it.each([
+		{ from: 'index.ts', to: 'index.generated.ts' },
+		{ from: 'index.js', to: 'index.generated.js' },
+		{ from: 'index.test.ts', to: 'index.test.generated.ts' },
+		{ from: 'some.file.path', to: 'some.file.generated.path' }
+	])('can generate path ($from -> $to)', ({ from, to }) => {
 		// Given
 		const sourceProps = extractMethod(buildClass("hello() { console.log('Hello, world!') }"), from)
 		const expectedPath = path.resolve(path.dirname("./"), to)
@@ -36,7 +30,7 @@ describe("File Printer", () => {
 		printFile(sourceProps.sourceFile, sourceProps.sourceFile, { verbose: true })
 
 		// Then
-		expect(writeFileSpy).toBeCalledWith(expectedPath, expect.any(String))
-		expect(logSpy).toBeCalledWith(`Generated file written to: ${expectedPath}`)
+		expect(writeFileSpy).toHaveBeenCalledWith(expectedPath, expect.any(String))
+		expect(logSpy).toHaveBeenCalledWith(`Generated file written to: ${expectedPath}`)
 	})
 })

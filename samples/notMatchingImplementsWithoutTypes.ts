@@ -1,4 +1,4 @@
-module ComponentFramework {
+namespace ComponentFramework {
 	export interface StandardControl {
 		init(): void
 	}

@@ -1,6 +1,11 @@
-## [1.3.0 (2022/xx/xx)](https://github.com/mkholt/pcf-reloader-transformer/releases/tag/v1.3.0)
+## Unreleased
+- Breaking: replace TypeScript 4 support with TypeScript 5.9 and 6.0. Install the matching ts-patch peer (3.x for TS 5, 4.x for TS 6). PCF builds with pcf-scripts 1.51.1 require TS 5.9.
+- Preserve PCF event types, forward bound outputs, update virtual controls on subsequent renders, and clean up pending reloads on destroy.
+- Migrate tests to Vitest and verify standard and virtual control bundles with pcf-scripts.
+
+## [1.3.0 (2022/08/17)](https://github.com/mkholt/pcf-reloader-transformer/releases/tag/v1.3.0)
 - Support for virtual components [#14](https://github.com/mkholt/pcf-reloader-transformer/issues/14)
-- Support for Socket.io v4 communication when used ([BrowserSync >= 2.27.8](https://github.com/BrowserSync/browser-sync/releases/tag/v2.27.8))
+- Added Socket.IO v4 client support for [BrowserSync 2.27.8](https://github.com/BrowserSync/browser-sync/releases/tag/v2.27.8), which switched from Socket.IO v2 to v4.
 
 ## [1.2.0 (2022/04/18)](https://github.com/mkholt/pcf-reloader-transformer/releases/tag/v1.2.0)
 - Restructure code to wrap in class instead of injecting directly in module [#12](https://github.com/mkholt/pcf-reloader-transformer/issues/12)

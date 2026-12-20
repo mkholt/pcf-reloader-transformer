@@ -1,60 +1,37 @@
-/**
- * @jest-environment jsdom
- */
+// @vitest-environment jsdom
+import { Server } from 'mock-socket'
+import { WebSocketConnection } from '../../src/injected/connect'
+import * as logger from '../../src/injected/logger'
 
-import { Server } from 'mock-socket';
-import waitForExpect from 'wait-for-expect';
+const log = vi.spyOn(logger, 'log').mockImplementation(() => {})
 
-import { WebSocketConnection } from '../../src/injected/connect';
-import { ComponentWrapper } from '../../src/injected/connect/connection';
-import * as logger from '../../src/injected/logger';
+describe('sync integration (ws)', () => {
+	const wsAddr = 'ws://localhost:8080'
+	const reloader = { reloadComponent: vi.fn() }
+	let server: Server
+	let connection: WebSocketConnection
 
-const log = jest.spyOn(logger, 'log').mockImplementation().mockName("log")
-
-describe("sync integration (ws)", () => {
-	const wsAddr = "ws://localhost:8080"
-	const reloader: ComponentWrapper = {
-		reloadComponent: jest.fn().mockName("reloadComponent")
-	}
-
-	beforeEach(() => {
-		jest.clearAllMocks()
+	beforeEach(async () => {
+		vi.clearAllMocks()
+		server = new Server(wsAddr)
+		connection = new WebSocketConnection(wsAddr)
+		connection.Connect(reloader)
+		await vi.waitFor(() => expect(server.clients()).toHaveLength(1))
+		expect(log).toHaveBeenCalledWith('Live reload enabled on ' + wsAddr)
 	})
 
-	it("can connect and disconnect", (done) => {
-		const mockServer = new Server(wsAddr)
-		const connection = new WebSocketConnection(wsAddr)
+	afterEach(() => server.stop())
 
-		mockServer.on('connection', () => {
-			expect(log).toBeCalledWith("Live reload enabled on " + wsAddr)
-			connection.Disconnect()
-		})
-
-		mockServer.on('close', () => {
-			expect(log).toBeCalledWith("Live reload disabled")
-			mockServer.stop(done)
-		})
-
-		connection.Connect(reloader)
+	it('can connect and disconnect', async () => {
+		connection.Disconnect()
+		await vi.waitFor(() => expect(server.clients()).toHaveLength(0))
+		expect(log).toHaveBeenCalledWith('Live reload disabled')
 	})
 
-	it.each<any>(["reload","refreshcss"])('calls reload on "%s"', (message: string, done: jest.DoneCallback) => {
-		const mockServer = new Server(wsAddr)
-		const connection = new WebSocketConnection(wsAddr)
-
-		mockServer.on('connection', (socket) => {
-			expect(log).toBeCalledWith("Live reload enabled on " + wsAddr)
-
-			socket.send(message)
-
-			waitForExpect(() => {
-				expect(reloader.reloadComponent).toHaveBeenCalled()
-			}).then(() => {
-				expect(log).toHaveBeenCalledWith("Reload triggered")
-				mockServer.stop(done)
-			})
-		})
-
-		connection.Connect(reloader)
+	it.each(['reload', 'refreshcss'])('calls reload on "%s"', async (message) => {
+		server.emit('message', message)
+		await vi.waitFor(() => expect(reloader.reloadComponent).toHaveBeenCalledOnce())
+		expect(log).toHaveBeenCalledWith('Reload triggered')
+		connection.Disconnect()
 	})
 })

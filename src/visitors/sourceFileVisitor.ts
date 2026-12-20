@@ -74,7 +74,6 @@ export const visitor = (sourceFile: SourceFile, opts: IPluginConfig) =>
 		// Build the class from the updated members
 		const newClass = factory.updateClassDeclaration(
 			classNode,
-			classNode.decorators,
 			modifiers,
 			id(wrappedName),
 			classNode.typeParameters,

@@ -1,15 +1,13 @@
 import * as React from 'react';
 
-import { initializeIcons } from '@fluentui/react';
 import {
 	IconButton,
-	MessageBarButton,
-} from '@fluentui/react/lib-commonjs/Button';
-import {
+	initializeIcons,
 	MessageBar,
+	MessageBarButton,
 	MessageBarType,
-} from '@fluentui/react/lib-commonjs/MessageBar';
-import { Spinner } from '@fluentui/react/lib-commonjs/Spinner';
+	Spinner,
+} from '@fluentui/react';
 
 export type ComponentWrapperProps = {
 	component?: React.ReactElement
@@ -39,6 +37,14 @@ export class ComponentWrapper extends React.Component<ComponentWrapperProps, Com
 		this.state = {
 			mode: ComponentMode.Component,
 			component: props.component
+		}
+	}
+
+	public componentDidUpdate(previous: ComponentWrapperProps): void {
+		// A regular PCF updateView delivers a new element through props, while
+		// an asynchronous reload replaces the element through state.
+		if (previous.component !== this.props.component && this.state.mode === ComponentMode.Component) {
+			this.setState({ component: this.props.component })
 		}
 	}
 

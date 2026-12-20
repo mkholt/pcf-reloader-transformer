@@ -5,25 +5,28 @@ import {
 } from '../connect/connection';
 import { log } from '../logger';
 
-type ReloadParams<IInputs> = {
-    context: ComponentFramework.Context<IInputs>
-    notifyOutputChanged?: () => void
-    state?: ComponentFramework.Dictionary
-    container?: HTMLDivElement
+type ReloadParams<IInputs, TEvents> = {
+	context: ComponentFramework.Context<IInputs, TEvents>
+	notifyOutputChanged?: () => void
+	state?: ComponentFramework.Dictionary
+	container?: HTMLDivElement
 }
 
 const isScript = (s: HTMLOrSVGScriptElement|null): s is HTMLScriptElement => !!(s as HTMLScriptElement)?.src;
 
-export type WrappedControl = ComponentFramework.ReactControl<unknown, unknown>|ComponentFramework.StandardControl<unknown, unknown>
+// ReactControl extends StandardControl in PCF, but returns a React element from updateView.
+export type WrappedControl<IInputs = unknown, IOutputs = unknown, TEvents = unknown> =
+	| ComponentFramework.StandardControl<IInputs, IOutputs, TEvents>
+	| ComponentFramework.ReactControl<IInputs, IOutputs, TEvents>
 
-export abstract class BaseControl<ControlType extends WrappedControl, IInputs> implements ComponentWrapper {
+export abstract class BaseControl<IInputs, IOutputs, TEvents, ControlType extends WrappedControl<IInputs, IOutputs, TEvents>> implements ComponentWrapper {
 	private _connection: Connection
 	private _remoteUrl: string
 
 	protected className: string
 	protected wrapped: ControlType|undefined
 	protected showForceReload: boolean
-	protected params: ReloadParams<IInputs>|undefined
+	protected params: ReloadParams<IInputs, TEvents>|undefined
 
 	constructor(className: string, connection: Connection, script: HTMLOrSVGScriptElement|null, showForceReload: boolean) {
 		log(`PCF Reloader initialized for ${className}`)
@@ -43,15 +46,13 @@ export abstract class BaseControl<ControlType extends WrappedControl, IInputs> i
 		// Destroy the wrapped component, if initialized
 		if (this.wrapped) {
 			this.wrapped.destroy()
+			this.wrapped = undefined
 		}
 
 		// Call the implementing class to show a suiting spinner
 		this.showSpinner()
 
-		// If _scriptTag is set, we've already reloaded once, remove the tag
-		if (this._scriptTag) {
-			window.document.body.removeChild(this._scriptTag)
-		}
+		this.removeScript()
 
 		// Create a new script tag
 		this._scriptTag = document.createElement("script")
@@ -59,8 +60,8 @@ export abstract class BaseControl<ControlType extends WrappedControl, IInputs> i
 		this._scriptTag.defer = true
 
 		// Listen for load event so we can initialize
-		this._scriptTag.addEventListener("load", () => this.onLoadScript())
-		this._scriptTag.addEventListener("error", (e) => this.onScriptError(e))
+		this._scriptTag.onload = () => this.onLoadScript()
+		this._scriptTag.onerror = (event) => this.onScriptError(event as ErrorEvent)
 
 		// Set the source
 		this._scriptTag.src = this._remoteUrl + "#" + +(new Date())
@@ -85,7 +86,7 @@ export abstract class BaseControl<ControlType extends WrappedControl, IInputs> i
 	protected abstract wrapContainer(container?: HTMLDivElement): HTMLDivElement|undefined
 
 	/** Wrapped methods */
-	init(context: ComponentFramework.Context<IInputs>, notifyOutputChanged?: () => void, state?: ComponentFramework.Dictionary, container?: HTMLDivElement): void {
+	init(context: ComponentFramework.Context<IInputs, TEvents>, notifyOutputChanged?: () => void, state?: ComponentFramework.Dictionary, container?: HTMLDivElement): void {
 		const innerContainer = this.wrapContainer(container)
 
 		this.params = {
@@ -97,10 +98,27 @@ export abstract class BaseControl<ControlType extends WrappedControl, IInputs> i
 
 		this._connection.Connect(this);
 
-		this.wrapped?.init(context, notifyOutputChanged, state, innerContainer)
+		if (innerContainer) this.wrapped?.init(context, notifyOutputChanged, state, innerContainer)
+		else this.wrapped?.init(context, notifyOutputChanged, state)
+	}
+
+	// Preserve optionality for controls without bound outputs. Resolve against
+	// the current instance rather than retaining the one destroyed on reload.
+	get getOutputs(): (() => IOutputs) | undefined {
+		return this.wrapped?.getOutputs?.bind(this.wrapped)
+	}
+
+	private removeScript(): void {
+		if (!this._scriptTag) return
+		this._scriptTag.onload = null
+		this._scriptTag.onerror = null
+		this._scriptTag.remove()
+		this._scriptTag = undefined
 	}
 
 	destroy(): void {
+		this.removeScript()
+		this._remoteUrl = ''
 		// Disconnect from the socket
 		this._connection.Disconnect();
 
@@ -109,5 +127,6 @@ export abstract class BaseControl<ControlType extends WrappedControl, IInputs> i
 
 		// Clean up the wrapped instance
 		this.wrapped?.destroy()
+		this.wrapped = undefined
 	}
 }

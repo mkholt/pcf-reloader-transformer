@@ -37,5 +37,5 @@ export const buildBuilderUpdate = (className: string, wrappedName: string, opts:
 
 	const classNameString = toString(className)
 
-	return call(accessLib("UpdateBuilder"), classNameString, lambda)
+	return stmt(call(accessLib("UpdateBuilder"), classNameString, lambda))
 }

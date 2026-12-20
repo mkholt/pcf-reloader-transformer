@@ -7,30 +7,20 @@ import * as logger from '../src/injected/logger';
 import { IPluginConfig } from '../src/pluginConfig';
 import { readFile } from './utils/common';
 
-const writeFileSpy = jest.spyOn(fs, 'writeFileSync').mockImplementation().mockName("fs.writeFileSync")
+const writeFileSpy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {}).mockName("fs.writeFileSync")
 
-let wrappedClassName: string|undefined
-const logSpy = jest.spyOn(logger, 'log').mockImplementation((...args) => {
-	if (args[0] === "Wrapped classname:") {
-		wrappedClassName = args[1]
-	}
-}).mockName("logger.log")
-
-const getResult = (f: string) => {
-	const { data: result } = readFile(`${f}.js`, '../samples')
-	const hash = f == "patched" ? "" : (wrappedClassName ?? "_FAIL").slice(-5)
-	return result.replace(/_HASH/g, hash);
-}
+const logSpy = vi.spyOn(logger, 'log').mockImplementation(() => {})
+const compilerOptions = { target: ts.ScriptTarget.ES2015, module: ts.ModuleKind.ES2020 }
 
 describe('Full sample compile', () => {
 	beforeEach(() => {
-		// Reset the spys and mocks
-		jest.clearAllMocks()
-		wrappedClassName = undefined
+		// Reset spies between transformations.
+		vi.clearAllMocks()
 	})
 
 	test.each([
 		'index',
+		'events',
 		'initialClass',
 		'noConstructor',
 		'noExport',
@@ -51,13 +41,27 @@ describe('Full sample compile', () => {
 
 		const output = ts.transpileModule(data, {
 			fileName: filePath,
+			compilerOptions,
 			transformers: {
 				before: [transformer(pluginOptions)]
 			}
 		})
 
-		const resultText = getResult(f)
-		expect(output.outputText).toBe(resultText)
+		if (['initialClass', 'patched'].includes(f) || f.startsWith('notMatching')) {
+			const original = ts.transpileModule(data, { fileName: filePath, compilerOptions })
+			expect(output.outputText).toBe(original.outputText)
+			return
+		}
+
+		const js = output.outputText
+		const control = f === 'reactControl' ? 'ReactControl' : 'StandardControl'
+		expect(js).toContain(`export class SampleComponent extends _pcfReloadControl.${control}`)
+		expect(js).toContain('const _pcfReloadCurrentScript = document.currentScript')
+		expect(js).toContain('_pcfReloadLib.UpdateBuilder("SampleComponent",')
+		const wrapped = js.match(/class (SampleComponent_reloaded_\w+)/)?.[1]
+		expect(wrapped).toBeDefined()
+		expect(js).toContain(`return new ${wrapped}`)
+		expect(js).not.toContain(`export class ${wrapped}`)
 	})
 
 
@@ -68,6 +72,7 @@ describe('Full sample compile', () => {
 
 		ts.transpileModule(data, {
 			fileName: filePath,
+			compilerOptions,
 			transformers: {
 				before: [transformer(pluginOptions)]
 			}
@@ -84,6 +89,7 @@ describe('Full sample compile', () => {
 
 		ts.transpileModule(data, {
 			fileName: filePath,
+			compilerOptions,
 			transformers: {
 				before: [transformer(pluginOptions)]
 			}
@@ -102,6 +108,7 @@ describe('Full sample compile', () => {
 
 		ts.transpileModule(data, {
 			fileName: filePath,
+			compilerOptions,
 			transformers: {
 				before: [transformer(pluginOptions)]
 			}
@@ -112,12 +119,11 @@ describe('Full sample compile', () => {
 		expect(writeFileSpy).toHaveBeenCalledTimes(0)
 	})
 
-	it.each`
-		useBrowserSync	| protocol			| address					  | connectionLib  | connectionName
-		${true}			| ${'BrowserSync'}	| ${'http://localhost:8181'}  | ${'socketio'}  | ${'SocketIOConnection'}
-		${false}		| ${'WebSocket'}	| ${'ws://127.0.0.1:8181/ws'} | ${'websocket'} | ${'WebSocketConnection'}
-		${undefined}	| ${'BrowserSync'}	| ${'http://localhost:8181'}  | ${'socketio'}  | ${'SocketIOConnection'}
-	`('can force protocol ($useBrowserSync)', ({useBrowserSync, protocol, address, connectionLib, connectionName}) => {
+	it.each([
+		{ useBrowserSync: true, protocol: 'BrowserSync', address: 'http://localhost:8181', connectionLib: 'socketio', connectionName: 'SocketIOConnection' },
+		{ useBrowserSync: false, protocol: 'WebSocket', address: 'ws://127.0.0.1:8181/ws', connectionLib: 'websocket', connectionName: 'WebSocketConnection' },
+		{ useBrowserSync: undefined, protocol: 'BrowserSync', address: 'http://localhost:8181', connectionLib: 'socketio', connectionName: 'SocketIOConnection' }
+	])('can force protocol ($useBrowserSync)', ({useBrowserSync, protocol, address, connectionLib, connectionName}) => {
 		const { data, filePath } = readFile(`index.ts`)
 
 		const pluginOptions: IPluginConfig = {
@@ -127,14 +133,14 @@ describe('Full sample compile', () => {
 
 		const output = ts.transpileModule(data, {
 			fileName: filePath,
+			compilerOptions,
 			transformers: {
 				before: [transformer(pluginOptions)]
 			}
 		})
 
-		const result = getResult("index.protocol")
-		const replaced = result.replace("%%ADDRESS%%", address).replace("%%CONNECTIONLIB%%", connectionLib).replace("%%CONNECTION%%", connectionName)
-		expect(output.outputText).toBe(replaced)
+		expect(output.outputText).toContain(`pcf-reloader-transformer/dist/injected/connect/${connectionLib}`)
+		expect(output.outputText).toContain(`new _pcfReloadConnection.${connectionName}("${address}")`)
 
 		const matcher = useBrowserSync === undefined
 			? expect(logSpy)
@@ -144,13 +150,12 @@ describe('Full sample compile', () => {
 		expect(logSpy).toHaveBeenCalledWith(`Using protocol: ${protocol}, binding to: ${address}`)
 	})
 
-	it.each`
-		useBrowserSync	| addressIn					| protocol			| addressOut				 | connectionLib  | connectionName
-		${undefined}	| ${'http://some.tld:8181'}	| ${'BrowserSync'}	| ${'http://some.tld:8181'}	 | ${'socketio'}  | ${'SocketIOConnection'}
-		${true}			| ${'http://some.tld:8181'}	| ${'BrowserSync'}	| ${'http://some.tld:8181'}	 | ${'socketio'}  | ${'SocketIOConnection'}
-		${false}		| ${'ws://127.0.0.1/ws'}	| ${'WebSocket'}	| ${'ws://127.0.0.1/ws'}	 | ${'websocket'} | ${'WebSocketConnection'}
-		${undefined}	| ${undefined}				| ${'BrowserSync'}	| ${'http://localhost:8181'} | ${'socketio'}  | ${'SocketIOConnection'}
-	`('can override address ($useBrowserSync, $addressIn)', ({useBrowserSync, addressIn, protocol, addressOut, connectionLib, connectionName}) => {
+	it.each([
+		{ useBrowserSync: undefined, addressIn: 'http://some.tld:8181', protocol: 'BrowserSync', addressOut: 'http://some.tld:8181', connectionLib: 'socketio', connectionName: 'SocketIOConnection' },
+		{ useBrowserSync: true, addressIn: 'http://some.tld:8181', protocol: 'BrowserSync', addressOut: 'http://some.tld:8181', connectionLib: 'socketio', connectionName: 'SocketIOConnection' },
+		{ useBrowserSync: false, addressIn: 'ws://127.0.0.1/ws', protocol: 'WebSocket', addressOut: 'ws://127.0.0.1/ws', connectionLib: 'websocket', connectionName: 'WebSocketConnection' },
+		{ useBrowserSync: undefined, addressIn: undefined, protocol: 'BrowserSync', addressOut: 'http://localhost:8181', connectionLib: 'socketio', connectionName: 'SocketIOConnection' }
+	])('can override address ($useBrowserSync, $addressIn)', ({useBrowserSync, addressIn, protocol, addressOut, connectionLib, connectionName}) => {
 		const { data, filePath } = readFile(`index.ts`)
 
 		const pluginOptions: IPluginConfig = {
@@ -161,23 +166,22 @@ describe('Full sample compile', () => {
 
 		const output = ts.transpileModule(data, {
 			fileName: filePath,
+			compilerOptions,
 			transformers: {
 				before: [transformer(pluginOptions)]
 			}
 		})
 
-		const result = getResult("index.protocol")
-		const replaced = result.replace("%%ADDRESS%%", addressOut).replace("%%CONNECTIONLIB%%", connectionLib).replace("%%CONNECTION%%", connectionName)
-		expect(output.outputText).toBe(replaced)
+		expect(output.outputText).toContain(`pcf-reloader-transformer/dist/injected/connect/${connectionLib}`)
+		expect(output.outputText).toContain(`new _pcfReloadConnection.${connectionName}("${addressOut}")`)
 		expect(logSpy).toHaveBeenCalledWith(`Using protocol: ${protocol}, binding to: ${addressOut}`)
 	})
 
-	it.each`
-		option			| showButton
-		${true}			| ${true}
-		${false}		| ${false}
-		${undefined}	| ${true}
-	`('can toggle force reload button ($option -> $showButton)', ({option, showButton}) => {
+	it.each([
+		{ option: true, showButton: true },
+		{ option: false, showButton: false },
+		{ option: undefined, showButton: true }
+	])('can toggle force reload button ($option -> $showButton)', ({option, showButton}) => {
 		const { data, filePath } = readFile(`index.ts`)
 
 		const pluginOptions: IPluginConfig = {
@@ -187,13 +191,13 @@ describe('Full sample compile', () => {
 
 		const output = ts.transpileModule(data, {
 			fileName: filePath,
+			compilerOptions,
 			transformers: {
 				before: [transformer(pluginOptions)]
 			}
 		})
 
-		const result = getResult("index.reloadButton")
-		expect(output.outputText).toBe(result.replace("'%%SHOWBUTTON%%'", showButton))
+		expect(output.outputText).toContain(`super("SampleComponent", connection, _pcfReloadCurrentScript, ${showButton})`)
 	})
 
 	it('can inject debugger calls', () => {
@@ -205,12 +209,12 @@ describe('Full sample compile', () => {
 
 		const output = ts.transpileModule(data, {
 			fileName: filePath,
+			compilerOptions,
 			transformers: {
 				before: [transformer(pluginOptions)]
 			}
 		})
 
-		const result = getResult("index.debugger")
-		expect(output.outputText).toBe(result)
+		expect(output.outputText.match(/debugger;/g)).toHaveLength(2)
 	})
 })

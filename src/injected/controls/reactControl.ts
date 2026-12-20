@@ -12,16 +12,18 @@ import ComponentWrapper, {
 } from '../react/componentWrapper';
 import { BaseControl } from './base';
 
-type ComponentType<IInputs, IOutputs> = ComponentFramework.ReactControl<IInputs, IOutputs>
+type ComponentType<IInputs, IOutputs, TEvents> = ComponentFramework.ReactControl<IInputs, IOutputs, TEvents>
 
-export class ReactControl<IInputs, IOutputs> extends BaseControl<ComponentType<IInputs, IOutputs>, IInputs> implements ComponentType<IInputs, IOutputs> {
+export class ReactControl<IInputs, IOutputs, TEvents = ComponentFramework.IEventBag>
+	extends BaseControl<IInputs, IOutputs, TEvents, ComponentType<IInputs, IOutputs, TEvents>>
+	implements ComponentType<IInputs, IOutputs, TEvents> {
 	private _componentRef: ComponentWrapper|null = null
 
 	constructor(className: string, connection: Connection, script: HTMLOrSVGScriptElement|null, showForceReload: boolean) {
 		super(className, connection, script, showForceReload)
 	}
 
-	updateView(context: ComponentFramework.Context<IInputs>): React.ReactElement {
+	updateView(context: ComponentFramework.Context<IInputs, TEvents>): React.ReactElement {
 		this.params = {
 			...this.params,
 			context: context
@@ -50,8 +52,8 @@ export class ReactControl<IInputs, IOutputs> extends BaseControl<ComponentType<I
 		log(`Got new instance of component, initializing and building component`)
 
 		// The new instance was initialized, call it with the last known state of the component
-		const { context, notifyOutputChanged, state, container } = this.params
-		wrapped.init(context, notifyOutputChanged, state, container)
+		const { context, notifyOutputChanged, state } = this.params
+		wrapped.init(context, notifyOutputChanged, state)
 		const component = wrapped.updateView(context)
 
 		// Set the state of the wrapper component to update the component and disable the spinner

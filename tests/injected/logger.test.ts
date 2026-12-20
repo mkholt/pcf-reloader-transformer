@@ -5,20 +5,20 @@ import {
 
 describe('Run-time console logger', () => {
 	let messages: string[] = []
-	const consoleSpy = jest.spyOn(console, 'log').mockImplementation((...m) => messages.push(m.join(' '))).mockName("console.log")
-	const errorSpy = jest.spyOn(console, 'error').mockImplementation((...m) => messages.push(m.join(' '))).mockName("console.error")
+	const consoleSpy = vi.spyOn(console, 'log').mockImplementation((...m) => messages.push(m.join(' '))).mockName("console.log")
+	const errorSpy = vi.spyOn(console, 'error').mockImplementation((...m) => messages.push(m.join(' '))).mockName("console.error")
 
 	beforeAll(() => {
-		jest.useFakeTimers()
+		vi.useFakeTimers()
 			.setSystemTime(new Date('2022-01-01 01:02:03.456'))
 	})
 
 	afterAll(() => {
-		jest.useRealTimers()
+		vi.useRealTimers()
 	})
 
 	beforeEach(() => {
-		jest.clearAllMocks()
+		vi.clearAllMocks()
 		messages = []
 	})
 
