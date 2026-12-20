@@ -1,0 +1,12 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"declaration": false,
+		"rootDir": "..",
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"types": ["node", "powerapps-component-framework", "vitest/globals"]
+	},
+	"include": ["../src", "./**/*.ts", "./**/*.tsx", "../vitest.config.mts"]
+}

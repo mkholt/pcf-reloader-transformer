@@ -1,29 +1,23 @@
 {
 	"compilerOptions": {
 		"jsx": "react",
-		"target": "es5",
-		"module": "commonjs",
-		"lib": [
-			"ES6",
-			"DOM"
-		],
+		"target": "ES2015",
+		"module": "ES2020",
+		"moduleResolution": "Bundler",
+		"lib": ["ES2020", "DOM"],
 		"strict": true,
 		"strictPropertyInitialization": false,
+		"rootDir": ".",
 		"outDir": "./out",
-		"typeRoots": [
-			"../node_modules/@types"
-		],
+		"types": ["powerapps-component-framework"],
+		"paths": {"pcf-reloader-transformer/*": ["../*"]},
 		"plugins": [
 			{
-				"transform": "pcf-reloader-transformer",
+				"transform": "../dist/index.js",
 				"type": "config",
-				"printGenerated": true,
-				"verbose": true
+				"printGenerated": true
 			}
 		]
 	},
-	"exclude": [
-		"../node_modules",
-		"*.generated.ts"
-	]
+	"exclude": ["out", "*.generated.ts"]
 }

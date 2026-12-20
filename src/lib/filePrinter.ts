@@ -1,4 +1,4 @@
-import { writeFileSync } from 'fs';
+import fs from 'fs';
 import path from 'path';
 import {
 	createPrinter,
@@ -34,7 +34,7 @@ export default (sourceFile: SourceFile, updatedSource: SourceFile, opt: IPluginC
 	const generated = printNode(updatedSource, sourceFile)
 
 	const generatedPath = newPath(sourceFile.fileName)
-	writeFileSync(generatedPath, generated)
+	fs.writeFileSync(generatedPath, generated)
 
 	if (opt.verbose) {
 		log(`Generated file written to: ${generatedPath}`)

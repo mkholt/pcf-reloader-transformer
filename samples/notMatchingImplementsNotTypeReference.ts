@@ -1,4 +1,4 @@
-module ComponentFramework {
+namespace ComponentFramework {
 	export interface StandardControl<TInput, TOutput> {
 		init(parm: TInput): TOutput
 	}

@@ -1,8 +1,8 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
-import { mock } from 'jest-mock-extended';
+import { mock } from 'vitest-mock-extended';
 
 import {
 	fireEvent,
@@ -23,25 +23,25 @@ import {
 	scriptTag,
 } from './control.base';
 
-jest.mock('../../src/injected/builder', () => ({
-	UpdateBuilder: jest.fn().mockName("UpdateBuilder"),
-	GetBuilder: jest.fn().mockName("GetBuilder")
+vi.mock('../../src/injected/builder', () => ({
+	UpdateBuilder: vi.fn().mockName("UpdateBuilder"),
+	GetBuilder: vi.fn().mockName("GetBuilder")
 }))
 
 describe('Standard Wrapper class', () => {
-	const getBuilderMock = GetBuilder as jest.Mock
+	const getBuilderMock = vi.mocked(GetBuilder)
 	const connectionMock = mock<SocketIOConnection>()
 
 	const mockWrapped = () => {
 		const wrapped = mock<ComponentFramework.StandardControl<unknown, unknown>>();
-		(GetBuilder as jest.Mock).mockReturnValue(() => wrapped)
+		getBuilderMock.mockReturnValue(() => wrapped)
 	
 		return wrapped
 	}
 
 	afterEach(() => {
-		jest.clearAllMocks()
-		jest.useRealTimers()
+		vi.clearAllMocks()
+		vi.useRealTimers()
 		document.body.innerHTML = ''
 	})
 
@@ -53,7 +53,7 @@ describe('Standard Wrapper class', () => {
 		new StandardControl("COMPONENT_NAME", connectionMock, currentScript, true)
 
 		// Then
-		expect(GetBuilder).toBeCalledWith("COMPONENT_NAME")
+		expect(GetBuilder).toHaveBeenCalledWith("COMPONENT_NAME")
 	})
 
 	it('calls connect and init', () => {
@@ -68,7 +68,7 @@ describe('Standard Wrapper class', () => {
 		reloader.init(context, noc, state, container)
 
 		// Then
-		expect(connectionMock.Connect).toBeCalledWith(reloader)
+		expect(connectionMock.Connect).toHaveBeenCalledWith(reloader)
 		expect(wrapped.init).toHaveBeenCalledWith(context, noc, state, expect.any(HTMLElement))
 		const [, , , containerWrapper] = wrapped.init.mock.calls[0]
 		expect(getByTestId(container, "component-container")).toBe(containerWrapper)
@@ -82,11 +82,11 @@ describe('Standard Wrapper class', () => {
 		const {context, noc, state} = initBaseMocks()
 
 		// When
-		reloader.init(context, noc, state, undefined)
+		reloader.init(context, noc, state)
 
 		// Then
-		expect(connectionMock.Connect).toBeCalledWith(reloader)
-		expect(wrapped.init).toHaveBeenCalledWith(context, noc, state, undefined)
+		expect(connectionMock.Connect).toHaveBeenCalledWith(reloader)
+		expect(wrapped.init).toHaveBeenCalledWith(context, noc, state)
 	})
 
 	it('calls updateView', () => {
@@ -102,6 +102,37 @@ describe('Standard Wrapper class', () => {
 
 		// Then
 		expect(wrapped.updateView).toHaveBeenCalledWith(context)
+	})
+
+	it('forwards bound outputs from the active instance across reloads', () => {
+		const first = mockWrapped()
+		first.getOutputs = () => ({ value: 'first' })
+		const reloader = new StandardControl('COMPONENT_NAME', connectionMock, scriptTag(), true)
+		const {context, noc, state, container} = initMocks()
+		reloader.init(context, noc, state, container)
+		expect(reloader.getOutputs?.()).toEqual({ value: 'first' })
+
+		reloader.reloadComponent()
+		expect(reloader.getOutputs).toBeUndefined()
+		const next = mockWrapped()
+		next.getOutputs = () => ({ value: 'next' })
+		fireEvent.load(getScriptTag())
+		expect(reloader.getOutputs?.()).toEqual({ value: 'next' })
+		expect(queryByTestId(container, 'reloading-container')).toBeNull()
+	})
+
+	it('ignores a pending reload after PCF destroys the control', () => {
+		const wrapped = mockWrapped()
+		const reloader = new StandardControl('COMPONENT_NAME', connectionMock, scriptTag(), true)
+		const {context, noc, state, container} = initMocks()
+		reloader.init(context, noc, state, container)
+		reloader.reloadComponent()
+		const pending = getScriptTag()
+		reloader.destroy()
+		fireEvent.load(pending)
+		expect(queryScriptTag()).toBeNull()
+		expect(wrapped.destroy).toHaveBeenCalledOnce()
+		expect(GetBuilder).toHaveBeenCalledOnce()
 	})
 
 	it('calls disconnect and destroy', () => {
@@ -126,14 +157,14 @@ describe('Standard Wrapper class', () => {
 		const {context, noc, state, container} = initMocks()
 		reloader.init(context, noc, state, container)
 
-		jest.useFakeTimers().setSystemTime(999999999)
+		vi.useFakeTimers().setSystemTime(999999999)
 
 		// When
 		reloader.reloadComponent()
 
 		// Then
 		expect(wrapped.destroy).toHaveBeenCalled()
-		expect(getByTestId(document.body, "reloading-container")).toHaveTextContent("Reloading...")
+		expect(getByTestId(document.body, "reloading-container").textContent).toContain("Reloading...")
 
 		const newScriptTag = getScriptTag()
 		expect(newScriptTag.src).toBe(currentScript.src + "#999999999")
@@ -148,12 +179,12 @@ describe('Standard Wrapper class', () => {
 		reloader.init(context, noc, state, container)
 
 		// When
-		jest.useFakeTimers().setSystemTime(1000)
+		vi.useFakeTimers().setSystemTime(1000)
 		reloader.reloadComponent()
 		const newScriptTag = getScriptTag()
 		expect(newScriptTag.src).toBe(currentScript.src + "#1000")
 
-		jest.setSystemTime(2000)
+		vi.setSystemTime(2000)
 		reloader.reloadComponent()
 
 		// Then
@@ -199,12 +230,12 @@ describe('Standard Wrapper class', () => {
 
 		const {context, noc, state, container} = initMocks()
 		reloader.init(context, noc, state, container)
-		jest.useFakeTimers().setSystemTime(1000)
+		vi.useFakeTimers().setSystemTime(1000)
 
 		reloader.reloadComponent()
 
 		const newScriptTag = getScriptTag()
-		jest.setSystemTime(2000)
+		vi.setSystemTime(2000)
 
 		// When
 		fireEvent(newScriptTag, new Event("error"))
@@ -216,10 +247,10 @@ describe('Standard Wrapper class', () => {
 		expect(errorSpy).toHaveBeenCalledWith("An error occurred loading the COMPONENT_NAME component:", undefined)
 
 		const errorContainer = getByTestId(container, 'error-container')
-		expect(errorContainer).toHaveTextContent("An error occurred loading the component COMPONENT_NAME - see console for details")
+		expect(errorContainer.textContent).toContain("An error occurred loading the component COMPONENT_NAME - see console for details")
 		
 		const button = getByTestId(errorContainer, 'error-button-retry')
-		expect(button).toHaveTextContent('Try again')
+		expect(button.textContent).toContain('Try again')
 
 		fireEvent.click(button)
 
@@ -232,12 +263,12 @@ describe('Standard Wrapper class', () => {
 		const currentScript = scriptTag()
 		const reloader = new StandardControl("COMPONENT_NAME", connectionMock, currentScript, true)
 
-		jest.useFakeTimers().setSystemTime(1000)
+		vi.useFakeTimers().setSystemTime(1000)
 
 		reloader.reloadComponent()
 
 		const newScriptTag = getScriptTag()
-		jest.setSystemTime(2000)
+		vi.setSystemTime(2000)
 
 		// When
 		fireEvent(newScriptTag, new Event("error"))
@@ -256,7 +287,7 @@ describe('Standard Wrapper class', () => {
 		const {context, noc, state, container} = initMocks()
 		reloader.init(context, noc, state, container)
 
-		jest.useFakeTimers().setSystemTime(1000)
+		vi.useFakeTimers().setSystemTime(1000)
 		const reloadButton = getByTestId(container, "reload-button-button")
 		
 		// When
@@ -281,7 +312,7 @@ describe('Standard Wrapper class', () => {
 		// Then
 		const reloadButton = queryByTestId(container, "reload-button-button")
 		expect(reloadButton).toBeNull()
-		expect(wrapped.init).toBeCalledWith(context, noc, state, container)
+		expect(wrapped.init).toHaveBeenCalledWith(context, noc, state, container)
 	})
 
 	it('aborts if reloading without init', () => {
@@ -361,6 +392,6 @@ describe('Standard Wrapper class', () => {
 		reloader.destroy()
 
 		// Then
-		expect(GetBuilder).toBeCalledTimes(1)
+		expect(GetBuilder).toHaveBeenCalledTimes(1)
 	})
 })

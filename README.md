@@ -6,7 +6,7 @@
 ![npm](https://img.shields.io/npm/dw/pcf-reloader-transformer)
 ![NPM](https://img.shields.io/npm/l/pcf-reloader-transformer)
 
-Typescript transformation that enabled automatic reloading of PCF Components when embedded on Model-Driven forms in Dynamics 365.
+TypeScript transformer for reloading PCF controls during development on model-driven forms in Dynamics 365.
 
 **Table of Contents**
 - [PCF Reloader Transformation](#pcf-reloader-transformation)
@@ -31,20 +31,34 @@ In order to test fully, it is neccessary to include the actual component on a fo
 However, having to fully reload the form on each change quickly gets annoying. Thus the transformer was born.
 
 ## Installation
+
+Use this transformer **only in development**. It injects a reload connection and loads replacement scripts into the page. Remove the plugin from release builds and build a clean bundle before deploying a solution.
+
+| TypeScript | ts-patch | Verified build path |
+| --- | --- | --- |
+| 5.9.3 | 3.3.0 | `pcf-scripts` 1.51.1 (standard and virtual controls), `tspc` |
+| 6.0.3 | 4.0.1 | `tspc` and the compiler API, **not** `pcf-scripts` 1.51.1 |
+
+Use the first pair for PCF projects. `pcf-scripts` 1.51.1 declares TypeScript 4 or 5 support, so don't force TypeScript 6 into that build. TypeScript 4 and 7 are not supported by this version of the transformer. Install the matching `ts-patch` peer explicitly alongside TypeScript.
+
+In a PCF project with `pcf-start` installed:
+
 ```sh
-$ npm install -D pcf-reloader-transformer
-$ npx ts-patch i
+npm install -D pcf-reloader-transformer typescript@5.9.3 ts-patch@3.3.0 socket.io-client@4 @types/powerapps-component-framework@1.3.18
+npx ts-patch install
 ```
+
+Repeat `npx ts-patch install` after reinstalling dependencies. The package does not patch your compiler automatically. The PCF webpack build uses the installed compiler; for a standalone compile, `npx tspc -p tsconfig.json` runs the transformer without persistently patching TypeScript.
+
+The React wrapper uses React and Fluent UI v8. The virtual-control build test uses React and React DOM 16.14.0 with `@fluentui/react` 8.121.1 and declares the matching React and Fluent platform libraries in the manifest. It does not require React or Fluent UI for standard controls.
 
 ## Usage
 ![PCF Reloader in action](./public/demo.gif)
 
-The generated code can be found in [./samples/patched.ts](./samples/patched.ts) and the corresponding compiled javascript can be found in [./tests/samples](./tests/samples)
+Run `npm run sample` in this repository to inspect `samples/*.generated.ts` and the emitted JavaScript in `samples/out/`.
 
 ### Running the transformer
 The easiest way of running the transformer is through [ts-patch](https://www.npmjs.com/package/ts-patch).
-
-TS Patch is automatically installed and enabled when installing this package.
 
 To run the transformer, add it to _plugins_ in your _tsconfig.json_
 ```json
@@ -53,7 +67,7 @@ To run the transformer, add it to _plugins_ in your _tsconfig.json_
     "plugins": [
       {
         "transform": "pcf-reloader-transformer",
-        "type": "config",
+        "type": "config"
       }
     ]
   }
@@ -63,7 +77,7 @@ To run the transformer, add it to _plugins_ in your _tsconfig.json_
 For a list of available settings see [Settings](#settings)
 
 ### Integrating
-The transformation injects code in any class that implements `ComponentFramework.StandardControl<IInputs, IOutputs>`.
+The transformer wraps named classes implementing `ComponentFramework.StandardControl<IInputs, IOutputs>` or `ComponentFramework.ReactControl<IInputs, IOutputs>`. Both support a third type argument for manifest events. The wrapper forwards the current context, output callback, state and optional `getOutputs()` to the active instance. Virtual controls return a React element rather than rendering into a container.
 
 The code will listen for messages passed to the [PCF Test Harness](https://docs.microsoft.com/en-us/powerapps/developer/component-framework/debugging-custom-controls#debugging-using-the-browser-test-harness), unload the PCF, reload the `bundle.js`, and re-initialize the PCF with the current context.
 
@@ -134,3 +148,21 @@ The following settings are available:
 **Default**: For websocket: `ws://127.0.0.1:8181/ws`<br> For BrowserSync: `http://localhost:8181`<br>
 **Description**:<br>
 	The address to use when listening for update messages.
+
+
+## Development and verification
+
+Use Node.js 22.15+ on the 22.x line, 24.x or 26.x. CI tests both TypeScript versions on all three Node.js lines and runs the PCF bundle checks with TypeScript 5.9 on each. Install from the root only; samples use the same compiler as the transformer.
+
+```sh
+npm ci --include=dev
+npm run typecheck
+npm run lint
+npm test -- --coverage
+npm run sample
+npm run test:pcf
+```
+
+`npm run sample` builds the plugin, runs it via `tspc`, checks that the emitted code actually includes the wrapper, and type-checks the generated sources. `npm run test:pcf` requires Bash and registry access. It installs the packed plugin in a temporary project, validates manifests and builds both bundles with Microsoft's PCF tools on TypeScript 5.9. This checks the build, not a live Power Apps environment.
+
+To repeat the compiler checks on TypeScript 6, use `npm install --include=dev --no-save --ignore-scripts typescript@6.0.3 ts-patch@4.0.1`, then rerun type-checking, lint, Vitest and the sample build. Restore the locked pair with `npm ci --include=dev`.

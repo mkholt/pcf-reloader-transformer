@@ -103,7 +103,7 @@ dist
 # TernJS port file
 .tern-port
 
-# Jest Coverage Reports
+# Test coverage reports
 reports/
 
 # Sample generated files

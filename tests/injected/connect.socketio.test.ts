@@ -1,85 +1,47 @@
-import {
-	createServer,
-	Server as HttpServer,
-} from 'http';
-import { mock } from 'jest-mock-extended';
-import {
-	Namespace,
-	Server as SocketIOServer,
-} from 'socket.io';
-import waitForExpect from 'wait-for-expect';
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import { Server } from 'socket.io'
+import { SocketIOConnection } from '../../src/injected/connect'
+import * as logger from '../../src/injected/logger'
 
-import { SocketIOConnection } from '../../src/injected/connect';
-import { ComponentWrapper } from '../../src/injected/connect/connection';
-import * as logger from '../../src/injected/logger';
+const log = vi.spyOn(logger, 'log').mockImplementation(() => {})
 
-const log = jest.spyOn(logger, 'log').mockImplementation().mockName('log')
-
-describe("sync integration (bs)", () => {
+describe('sync integration (bs)', () => {
 	let wsAddr: string
-	let httpServer: HttpServer
-	let io: SocketIOServer
-	let ns: Namespace
+	let io: Server
+	let connection: SocketIOConnection
+	const reloader = { reloadComponent: vi.fn() }
 
-	const reloader: ComponentWrapper = {
-		reloadComponent: jest.fn().mockName("reloadComponent")
-	}
-
-	beforeEach((done) => {
-		httpServer = createServer()
-		io = new SocketIOServer(httpServer, {
-			allowEIO3: true,
-			path: "/browser-sync/socket.io"
-		})
-
-		httpServer.listen(undefined, "localhost", () => {
-			const addr = httpServer.address()
-			if (!addr || typeof addr == "string") throw Error("Unexpected address: " + addr)
-			wsAddr = "http://localhost:" + addr.port
-
-			ns = io.of("/browser-sync")
-
-			done()
-		})
-	})
-
-	afterEach(() => {
-		jest.clearAllMocks()
-		io.close()
-		httpServer.close()
-	})
-
-	it("can connect and disconnect", (done) => {
-		const connection = new SocketIOConnection(wsAddr)
-
-		ns.on("connection", (socket) => {
-			expect(log).toBeCalledWith("Live reload enabled on " + wsAddr + "/browser-sync")
-			waitForExpect(() => expect(log).toBeCalledWith("BrowserSync connected")).then(() => {
-				connection.Disconnect()
-			})
-
-			socket.on("disconnect", () => {
-				expect(log).toBeCalledWith("Live reload disabled")
-				waitForExpect(() => expect(log).toBeCalledWith("BrowserSync disconnected")).then(done)
-			})
-		})
-
-		const reloader = mock<ComponentWrapper>()
+	beforeEach(async () => {
+		vi.clearAllMocks()
+		const server = createServer()
+		io = new Server(server, { path: '/browser-sync/socket.io' })
+		io.of('/browser-sync')
+		server.listen(0, '127.0.0.1')
+		await once(server, 'listening')
+		const addr = server.address()
+		if (!addr || typeof addr === 'string') throw Error('Unexpected address: ' + addr)
+		wsAddr = 'http://127.0.0.1:' + addr.port
+		connection = new SocketIOConnection(wsAddr)
 		connection.Connect(reloader)
+		await vi.waitFor(() => expect(log).toHaveBeenCalledWith('BrowserSync connected'))
 	})
 
-	it("calls reload", (done) => {
-		const connection = new SocketIOConnection(wsAddr)
-		ns.on("connection", (socket) => {
-			socket.emit("browser:reload")
+	afterEach(async () => {
+		await io.close()
+	})
 
-			waitForExpect(() => expect(log).toBeCalledWith("Reload triggered")).then(() => {
-				expect(reloader.reloadComponent).toHaveBeenCalled()
-				connection.Disconnect()
-				done()
-			})
-		})
+	it('can connect and disconnect', () => {
+		expect(log).toHaveBeenCalledWith('Live reload enabled on ' + wsAddr + '/browser-sync')
+		connection.Disconnect()
+		expect(log).toHaveBeenCalledWith('Live reload disabled')
+		expect(log).toHaveBeenCalledWith('BrowserSync disconnected')
+	})
 
-		connection.Connect(reloader)
+	it('calls reload', async () => {
+		io.of('/browser-sync').emit('browser:reload')
+		await vi.waitFor(() => expect(reloader.reloadComponent).toHaveBeenCalledOnce())
+		expect(log).toHaveBeenCalledWith('Reload triggered')
+		connection.Disconnect()
 	})
 })

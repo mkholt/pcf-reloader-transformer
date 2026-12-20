@@ -7,9 +7,11 @@ import ReloadButton from '../reloadButton';
 import Spinner from '../spinner';
 import { BaseControl } from './base';
 
-type ControlType<IInputs, IOutputs> = ComponentFramework.StandardControl<IInputs, IOutputs>
+type ControlType<IInputs, IOutputs, TEvents> = ComponentFramework.StandardControl<IInputs, IOutputs, TEvents>
 
-export class StandardControl<IInputs, IOutputs> extends BaseControl<ControlType<IInputs, IOutputs>, IInputs> implements ControlType<IInputs, IOutputs> {
+export class StandardControl<IInputs, IOutputs, TEvents = ComponentFramework.IEventBag>
+	extends BaseControl<IInputs, IOutputs, TEvents, ControlType<IInputs, IOutputs, TEvents>>
+	implements ControlType<IInputs, IOutputs, TEvents> {
 	constructor(className: string, connection: Connection, script: HTMLOrSVGScriptElement|null, showForceReload: boolean) {
 		super(className, connection, script, showForceReload)
 	}
@@ -22,6 +24,7 @@ export class StandardControl<IInputs, IOutputs> extends BaseControl<ControlType<
 
 		// The new instance was initialized, call it with the last known state of the component
 		const { context, notifyOutputChanged, state, container } = this.params
+		container?.replaceChildren()
 		wrapped.init(context, notifyOutputChanged, state, container)
 		wrapped.updateView(context)
 	}
@@ -61,7 +64,7 @@ export class StandardControl<IInputs, IOutputs> extends BaseControl<ControlType<
 	}
 
 	/** Wrapped methods */
-	updateView(context: ComponentFramework.Context<IInputs>): void {
+	updateView(context: ComponentFramework.Context<IInputs, TEvents>): void {
 		this.params = {
 			...this.params,
 			context: context
