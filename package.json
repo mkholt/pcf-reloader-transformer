@@ -62,7 +62,7 @@
   "license": "MIT",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@fluentui/react": "8.121.1",
+    "@fluentui/react": "8.125.11",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@testing-library/dom": "^8.20.1",
     "@testing-library/react": "12.1.5",
