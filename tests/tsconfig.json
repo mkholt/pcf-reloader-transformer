@@ -8,5 +8,5 @@
 		"moduleResolution": "Bundler",
 		"types": ["node", "powerapps-component-framework", "vitest/globals"]
 	},
-	"include": ["../src", "./**/*.ts", "./**/*.tsx", "../vitest.config.mts"]
+	"include": ["../src", "./**/*.ts", "./**/*.tsx", "../vitest*.config.mts"]
 }

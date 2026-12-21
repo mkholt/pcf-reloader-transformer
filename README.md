@@ -32,7 +32,7 @@ However, having to fully reload the form on each change quickly gets annoying. T
 
 ## Installation
 
-Use this transformer **only in development**. It injects a reload connection and loads replacement scripts into the page. Remove the plugin from release builds and build a clean bundle before deploying a solution.
+Use this transformer **only in development**. It injects a reload connection and loads replacement scripts into the page. Leave `enabled` unset for automatic harness detection. Stop the harness and rebuild before deploying; never package a bundle left over from a harness session.
 
 | TypeScript | ts-patch | Verified build path |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ npm install -D pcf-reloader-transformer typescript@5.9.3 ts-patch@3.3.0 socket.i
 npx ts-patch install
 ```
 
-Repeat `npx ts-patch install` after reinstalling dependencies. The package does not patch your compiler automatically. The PCF webpack build uses the installed compiler; for a standalone compile, `npx tspc -p tsconfig.json` runs the transformer without persistently patching TypeScript.
+Repeat `npx ts-patch install` after reinstalling dependencies. The package does not patch your compiler automatically. The PCF webpack build uses the installed compiler; for a standalone compile, `npx tspc -p tsconfig.json` loads the plugin without persistently patching TypeScript, but injection requires `enabled: true` in a development-only configuration.
 
 The React wrapper uses React and Fluent UI v8. The virtual-control build test uses React and React DOM 16.14.0 with `@fluentui/react` 8.121.1 and declares the matching React and Fluent platform libraries in the manifest. It does not require React or Fluent UI for standard controls.
 
@@ -81,7 +81,17 @@ The transformer wraps named classes implementing `ComponentFramework.StandardCon
 
 The code will listen for messages passed to the [PCF Test Harness](https://docs.microsoft.com/en-us/powerapps/developer/component-framework/debugging-custom-controls#debugging-using-the-browser-test-harness), unload the PCF, reload the `bundle.js`, and re-initialize the PCF with the current context.
 
-The code expects the [PCF test harness](https://docs.microsoft.com/en-us/powerapps/developer/component-framework/debugging-custom-controls#debugging-using-the-browser-test-harness) to be running in watch-mode. Start in watch mode by calling `npm start watch`.
+By default, the transformer activates only when `pcf-scripts` compiles the control for the harness:
+
+| Command | Behavior |
+| --- | --- |
+| `pcf-scripts start` | Inject on the initial build. The refresh button can reload an updated bundle. |
+| `pcf-scripts start watch` | Inject and recompile on source changes. |
+| `pcf-scripts start skipBuild` | No compilation. Serves whatever bundle is already on disk. |
+| `pcf-scripts build` or `rebuild` | No injection, even in development mode. |
+| MSBuild, `tsc`, `tspc` and other CLIs | No injection. |
+
+The command matters, not the npm script name, `NODE_ENV` or `--buildMode`. A harness command still injects if you pass a production build mode to it. Use a separate `pcf-scripts build --buildMode production` for deployment.
 
 #### Fiddler
 The easiest way to get the updated bundle on the form is to inject it using Fiddler.
@@ -100,6 +110,7 @@ The transformer supports the following configuration settings.
 The settings are specified as part of the plugin specification in _tsconfig.json_
 
 The following settings are available:
+- [Enabled](#enabled)
 - [Debug](#debug)
 - [Print Generated](#print-generated)
 - [Show Force Reload](#show-force-reload)
@@ -107,7 +118,12 @@ The following settings are available:
 - [Verbose](#verbose)
 - [WS Address](#ws-address)
 
-## Debug
+### Enabled
+**Setting**: `enabled` (optional boolean)
+
+Omit to detect `pcf-scripts start` and `pcf-scripts start watch` automatically. Set `false` to disable injection even in the harness. Set `true` to force injection for standalone tests or custom development tools. **Do not share an `enabled: true` configuration with release builds**: it overrides detection for every compilation.
+
+### Debug
 **Setting**: `debug`<br>
 **Type**: boolean<br>
 **Default**: `false`<br>
@@ -152,7 +168,7 @@ The following settings are available:
 
 ## Development and verification
 
-Use Node.js 22.15+ on the 22.x line, 24.x or 26.x. CI tests both TypeScript versions on all three Node.js lines and runs the PCF bundle checks with TypeScript 5.9 on each. Install from the root only; samples use the same compiler as the transformer.
+Use Node.js 22.15+ on the 22.x line, 24.x or 26.x. CI tests both TypeScript versions on all three Node.js lines and runs the PCF bundle checks with TypeScript 5.9 on each. Start from the repository root. Compiler samples use the root compiler; the PCF projects have an isolated toolchain.
 
 ```sh
 npm ci --include=dev
@@ -163,6 +179,10 @@ npm run sample
 npm run test:pcf
 ```
 
-`npm run sample` builds the plugin, runs it via `tspc`, checks that the emitted code actually includes the wrapper, and type-checks the generated sources. `npm run test:pcf` requires Bash and registry access. It installs the packed plugin in a temporary project, validates manifests and builds both bundles with Microsoft's PCF tools on TypeScript 5.9. This checks the build, not a live Power Apps environment.
+`npm run sample` builds the plugin, runs it via `tspc`, checks that the emitted code actually includes the wrapper, and type-checks the generated sources.
+
+`npm run test:pcf` installs the packed plugin in a temporary copy of the [standard and virtual reference projects](examples/README.md). It validates manifests, runs the real development bundles in a simulated host, exercises reload and error recovery, and checks that production bundles exclude the reloader. It needs registry access, not a Power Apps tenant.
+
+To run the PCF harness manually, use `npm run setup:pcf`, then `cd examples` and `npm start --workspace standard` or `npm start --workspace virtual`. Substitute `npm run watch` for `npm start` to recompile on changes. See the [verification guide](examples/README.md) for the model-driven form checklist.
 
 To repeat the compiler checks on TypeScript 6, use `npm install --include=dev --no-save --ignore-scripts typescript@6.0.3 ts-patch@4.0.1`, then rerun type-checking, lint, Vitest and the sample build. Restore the locked pair with `npm ci --include=dev`.

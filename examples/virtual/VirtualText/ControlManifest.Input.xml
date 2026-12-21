@@ -1,0 +1,12 @@
+<manifest>
+  <control namespace="ReloadExamples" constructor="VirtualText" version="1.0.0"
+           display-name-key="Reload: Virtual text" description-key="Bound Fluent UI text input" control-type="virtual">
+    <property name="value" display-name-key="Text" of-type="SingleLine.Text" usage="bound" required="true" />
+    <event name="onEdit" display-name-key="Text edited" description-key="Fires on user edits" />
+    <resources>
+      <code path="index.ts" order="1" />
+      <platform-library name="React" version="16.14.0" />
+      <platform-library name="Fluent" version="8.121.1" />
+    </resources>
+  </control>
+</manifest>

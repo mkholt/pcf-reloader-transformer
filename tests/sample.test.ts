@@ -43,7 +43,7 @@ describe('Full sample compile', () => {
 			fileName: filePath,
 			compilerOptions,
 			transformers: {
-				before: [transformer(pluginOptions)]
+				before: [transformer({ ...pluginOptions, enabled: true })]
 			}
 		})
 
@@ -74,7 +74,7 @@ describe('Full sample compile', () => {
 			fileName: filePath,
 			compilerOptions,
 			transformers: {
-				before: [transformer(pluginOptions)]
+				before: [transformer({ ...pluginOptions, enabled: true })]
 			}
 		})
 
@@ -91,7 +91,7 @@ describe('Full sample compile', () => {
 			fileName: filePath,
 			compilerOptions,
 			transformers: {
-				before: [transformer(pluginOptions)]
+				before: [transformer({ ...pluginOptions, enabled: true })]
 			}
 		})
 
@@ -110,7 +110,7 @@ describe('Full sample compile', () => {
 			fileName: filePath,
 			compilerOptions,
 			transformers: {
-				before: [transformer(pluginOptions)]
+				before: [transformer({ ...pluginOptions, enabled: true })]
 			}
 		})
 
@@ -135,7 +135,7 @@ describe('Full sample compile', () => {
 			fileName: filePath,
 			compilerOptions,
 			transformers: {
-				before: [transformer(pluginOptions)]
+				before: [transformer({ ...pluginOptions, enabled: true })]
 			}
 		})
 
@@ -168,7 +168,7 @@ describe('Full sample compile', () => {
 			fileName: filePath,
 			compilerOptions,
 			transformers: {
-				before: [transformer(pluginOptions)]
+				before: [transformer({ ...pluginOptions, enabled: true })]
 			}
 		})
 
@@ -193,7 +193,7 @@ describe('Full sample compile', () => {
 			fileName: filePath,
 			compilerOptions,
 			transformers: {
-				before: [transformer(pluginOptions)]
+				before: [transformer({ ...pluginOptions, enabled: true })]
 			}
 		})
 
@@ -211,7 +211,7 @@ describe('Full sample compile', () => {
 			fileName: filePath,
 			compilerOptions,
 			transformers: {
-				before: [transformer(pluginOptions)]
+				before: [transformer({ ...pluginOptions, enabled: true })]
 			}
 		})
 

@@ -1,0 +1,178 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import * as Fluent from '@fluentui/react'
+import { fireEvent, within } from '@testing-library/dom'
+import React from 'react'
+import ReactDOM from 'react-dom'
+import { Server } from 'socket.io'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+
+// Serve the actual webpack bundles so document.currentScript and subsequent
+// reloads work as in the browser. No connection to a live PCF tenant is needed.
+declare const jsdom: { window: Window }
+const bundles = new Map<string, string>()
+const server = createServer((req, res) => {
+	const bundle = bundles.get(req.url ?? '')
+	res.writeHead(bundle ? 200 : 404, { 'Content-Type': 'application/javascript' })
+	res.end(bundle)
+})
+const io = new Server(server, { path: '/browser-sync/socket.io', cors: { origin: window.location.origin } })
+const browserSync = io.of('/browser-sync')
+
+type Inputs = { value: { raw: string | null } }
+type Outputs = { value?: string }
+type Control = ComponentFramework.StandardControl<Inputs, Outputs> | ComponentFramework.ReactControl<Inputs, Outputs>
+const controls = new Map<string, new () => Control>()
+
+// Use the actual CLI for compilation, replacing only the external harness
+// process. The test's Socket.IO server takes its place on an ephemeral port.
+async function buildForHarness(project: string, address: string, watch: boolean) {
+	const configPath = join(project, 'tsconfig.json')
+	const original = readFileSync(configPath, 'utf8')
+	const config = JSON.parse(original)
+	config.compilerOptions.plugins[0].wsAddress = address
+	writeFileSync(configPath, JSON.stringify(config))
+	const cli = spawn(process.execPath, [
+		'../node_modules/pcf-scripts/bin/pcf-scripts.js', 'start', ...(watch ? ['watch'] : []),
+		'--pcfStartPath', '../test-harness.cjs'
+	], { cwd: project, timeout: 45000, stdio: ['ignore', 'pipe', 'inherit'] })
+	const closed = once(cli, 'close')
+	try {
+		for await (const line of createInterface({ input: cli.stdout })) {
+			if (line === 'PCF harness ready') return
+			console.log(line)
+		}
+		throw new Error(`PCF harness did not start in ${project}`)
+	} finally {
+		// Watch mode keeps webpack alive even after the harness exits.
+		cli.kill()
+		await closed
+		writeFileSync(configPath, original)
+	}
+}
+
+beforeAll(async () => {
+	server.listen(0, '127.0.0.1')
+	await once(server, 'listening')
+	const addr = server.address()
+	if (!addr || typeof addr === 'string') throw Error('Unable to start test server')
+	const address = `http://127.0.0.1:${addr.port}`
+	const cwd = process.env.PCF_PROJECTS
+	if (!cwd) throw Error('Run via npm run test:pcf')
+	writeFileSync(join(cwd, 'test-harness.cjs'), "console.log('PCF harness ready')")
+	Object.assign(jsdom.window, {
+		Reactv16: React,
+		FluentUIReactv81211: Fluent,
+		ComponentFramework: { registerControl: controls.set.bind(controls) }
+	})
+	for (const [project, name] of [['standard', 'StandardText'], ['virtual', 'VirtualText']]) {
+		await buildForHarness(join(cwd, project), address, project === 'virtual')
+		const bundle = readFileSync(join(cwd, project, 'out/controls', name, 'bundle.js'), 'utf8')
+		expect(bundle).toContain(`${name}_reloaded_`)
+		if (project === 'virtual') {
+			expect(bundle).toContain('Reactv16')
+			expect(bundle).toContain('FluentUIReactv81211')
+		}
+		bundles.set(`/${name}.js`, bundle)
+		const script = document.createElement('script')
+		script.src = `${address}/${name}.js`
+		const loaded = once(script, 'load')
+		document.head.appendChild(script)
+		await loaded
+		expect(controls.has(`ReloadExamples.${name}`)).toBe(true)
+	}
+})
+
+afterAll(async () => { await io.close() })
+
+function mount(name: string, initial: string | null) {
+	const Control = controls.get(`ReloadExamples.${name}`)!
+	const control = new Control()
+	const container = document.body.appendChild(document.createElement('div'))
+	const onEdit = vi.fn()
+	const context = {
+		parameters: { value: { raw: initial } },
+		mode: { isControlDisabled: false }, events: { onEdit }
+	} as unknown as ComponentFramework.Context<Inputs>
+	const render = () => {
+		const view = control.updateView(context)
+		if (React.isValidElement(view)) ReactDOM.render(view, container)
+	}
+	// Simulate the host accepting the bound output and issuing an updateView.
+	const notify = vi.fn(() => {
+		context.parameters.value.raw = control.getOutputs?.().value ?? null
+		render()
+	})
+	if (name === 'VirtualText') control.init(context, notify, {})
+	else control.init(context, notify, {}, container)
+	render()
+	return {
+		container, context, notify, onEdit, render,
+		input: () => container.querySelector('input')!,
+		destroy() {
+			control.destroy()
+			if (name === 'VirtualText') ReactDOM.unmountComponentAtNode(container)
+			container.remove()
+		}
+	}
+}
+
+it('reloads multiple controls over BrowserSync without mixing their bound values', async () => {
+	const instances = [mount('StandardText', null), mount('StandardText', 'second'), mount('VirtualText', 'third')]
+	try {
+		await vi.waitFor(() => expect(browserSync.sockets.size).toBe(3), { timeout: 5000 })
+		const previous = instances.map(instance => instance.input())
+		expect(previous.map(input => input.value)).toEqual(['', 'second', 'third'])
+		instances.forEach((instance, i) => {
+			fireEvent.input(instance.input(), { target: { value: `edited ${i}` } })
+			expect(instance.notify).toHaveBeenCalledOnce()
+			expect(instance.onEdit).toHaveBeenCalledOnce()
+			expect(instance.context.parameters.value.raw).toBe(`edited ${i}`)
+		})
+		browserSync.emit('browser:reload')
+		await vi.waitFor(() => instances.forEach((instance, i) => {
+			expect(instance.input()).not.toBe(previous[i])
+			expect(instance.input()?.value).toBe(`edited ${i}`)
+		}), { timeout: 5000 })
+		for (const instance of instances) {
+			fireEvent.input(instance.input(), { target: { value: 'after reload' } })
+			expect(instance.context.parameters.value.raw).toBe('after reload')
+			expect(instance.onEdit).toHaveBeenCalledTimes(2)
+			instance.context.mode.isControlDisabled = true
+			instance.render()
+			expect(instance.input().disabled).toBe(true)
+		}
+	} finally {
+		instances.forEach(instance => instance.destroy())
+	}
+	await vi.waitFor(() => expect(browserSync.sockets.size).toBe(0))
+	expect(document.querySelector('[data-testid="reloader-script"]')).toBeNull()
+})
+
+it.each([
+	['StandardText', 'PCF Reloader: Reload component'],
+	['VirtualText', 'Refresh component']
+])('recovers %s from a missing bundle on manual reload', async (name, title) => {
+	const instance = mount(name, 'keep me')
+	const url = `/${name}.js`
+	const original = bundles.get(url)!
+	const previous = controls.get(`ReloadExamples.${name}`)
+	try {
+		// Simulate a failed build, then a successful rebuild before retrying.
+		bundles.delete(url)
+		fireEvent.click(instance.container.querySelector(`[title="${title}"]`)!)
+		const retry = await within(instance.container).findByText('Try again')
+		bundles.set(url, original)
+		fireEvent.click(retry)
+		await vi.waitFor(() => expect(instance.input()?.value).toBe('keep me'))
+		expect(controls.get(`ReloadExamples.${name}`)).not.toBe(previous)
+		expect(instance.notify).not.toHaveBeenCalled()
+	} finally {
+		bundles.set(url, original)
+		instance.destroy()
+	}
+})

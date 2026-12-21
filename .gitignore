@@ -114,3 +114,9 @@ samples/out/
 
 # Ignore .vscode
 .vscode
+
+# PCF reference projects
+examples/*/out/
+examples/*/*/generated/
+examples/*/obj/
+examples/*/bin/

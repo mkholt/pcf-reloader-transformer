@@ -1,4 +1,5 @@
 ## Unreleased
+- Breaking: inject only during `pcf-scripts start` and `pcf-scripts start watch` by default. Set `enabled: true` for standalone development transforms or `enabled: false` to opt out.
 - Breaking: replace TypeScript 4 support with TypeScript 5.9 and 6.0. Install the matching ts-patch peer (3.x for TS 5, 4.x for TS 6). PCF builds with pcf-scripts 1.51.1 require TS 5.9.
 - Preserve PCF event types, forward bound outputs, update virtual controls on subsequent renders, and clean up pending reloads on destroy.
 - Migrate tests to Vitest and verify standard and virtual control bundles with pcf-scripts.
