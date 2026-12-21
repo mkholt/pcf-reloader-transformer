@@ -1,0 +1,21 @@
+<Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)/$(MSBuildToolsVersion)/Microsoft.Common.props" />
+  <PropertyGroup>
+    <Name>StandardText</Name>
+    <ProjectGuid>6f37b8c1-97d0-409b-af3f-80a82bbd7372</ProjectGuid>
+    <OutputPath>$(MSBuildThisFileDirectory)out/controls</OutputPath>
+    <TargetFrameworkVersion>v4.6.2</TargetFrameworkVersion>
+    <TargetFramework>net462</TargetFramework>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+    <!-- npm dependencies are installed once at the examples workspace root. -->
+    <PcfEnableAutoNpmInstall>false</PcfEnableAutoNpmInstall>
+    <!-- Never reuse an instrumented watch bundle when packaging a solution. -->
+    <PcfAlwaysNpmRunBuild>true</PcfAlwaysNpmRunBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.PowerApps.MSBuild.Pcf" Version="2.17.1" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+    <None Include="StandardText/**" Exclude="StandardText/generated/**" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)/Microsoft.Common.targets" />
+</Project>

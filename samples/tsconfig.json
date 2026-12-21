@@ -15,6 +15,7 @@
 			{
 				"transform": "../dist/index.js",
 				"type": "config",
+				"enabled": true,
 				"printGenerated": true
 			}
 		]

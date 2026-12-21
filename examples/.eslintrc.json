@@ -1,0 +1,8 @@
+{
+  "root": true,
+  "parser": "@typescript-eslint/parser",
+  "extends": "eslint:recommended",
+  "env": {"es2020": true, "browser": true},
+  "ignorePatterns": ["**/generated/"],
+  "rules": {"no-undef": "off", "no-unused-vars": "off"}
+}

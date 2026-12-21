@@ -1,6 +1,9 @@
 import { PluginConfig } from 'ts-patch';
 
 export type IPluginConfig = PluginConfig & {
+	/** Override automatic activation for pcf-scripts start and start watch. */
+	enabled?: boolean
+
 	/** If `true`, the generated typescript code will be output to a file alongside the detected file.
 	 * 
 	 * If the file is named `index.ts`, the generated file will be `index.generated.ts`

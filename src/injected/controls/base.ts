@@ -57,7 +57,7 @@ export abstract class BaseControl<IInputs, IOutputs, TEvents, ControlType extend
 		// Create a new script tag
 		this._scriptTag = document.createElement("script")
 		this._scriptTag.setAttribute("data-testid", "reloader-script")
-		this._scriptTag.defer = true
+		this._scriptTag.async = true
 
 		// Listen for load event so we can initialize
 		this._scriptTag.onload = () => this.onLoadScript()

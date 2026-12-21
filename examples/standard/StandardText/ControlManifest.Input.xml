@@ -1,0 +1,10 @@
+<manifest>
+  <control namespace="ReloadExamples" constructor="StandardText" version="1.0.0"
+           display-name-key="Reload: Standard text" description-key="Bound HTML text input" control-type="standard">
+    <property name="value" display-name-key="Text" of-type="SingleLine.Text" usage="bound" required="true" />
+    <event name="onEdit" display-name-key="Text edited" description-key="Fires on user edits" />
+    <resources>
+      <code path="index.ts" order="1" />
+    </resources>
+  </control>
+</manifest>
