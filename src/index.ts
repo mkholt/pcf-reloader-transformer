@@ -1,11 +1,13 @@
 import { win32 } from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript';
 
 import { hasLibraryImport } from './builders';
 import { log } from './injected';
 import FilePrinter from './lib/filePrinter';
-import { IPluginConfig } from './pluginConfig';
+import type { IPluginConfig } from './pluginConfig';
 import { visitor } from './visitors';
+
+export type { IPluginConfig }
 
 // npm can invoke the .bin shim or the package's JS entry point. win32.basename
 // accepts both Windows and POSIX separators. Never infer this from `npm start`.
