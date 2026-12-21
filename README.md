@@ -172,7 +172,9 @@ Omit to detect `pcf-scripts start` and `pcf-scripts start watch` automatically. 
 
 ## Development and verification
 
-For repository development, use Node.js 22.18+ on the 22.x line, 24.x or 26.x. The lint toolchain requires a newer Node 22 patch than the published transformer. CI tests both TypeScript versions on all three Node.js lines and runs the PCF bundle checks with TypeScript 5.9 on each. Start from the repository root. Compiler samples use the root compiler; the PCF projects have an isolated toolchain.
+For repository development, use Node.js 22.22.2 or later on 22.x, 24.15.0 or later on 24.x, or 26.0.0 or later. These requirements come from `jsdom`, a test dependency. The published transformer still supports Node.js 22.15 or later.
+
+CI tests both TypeScript versions on Node.js 22.x, 24.x and 26.x and runs the PCF bundle checks with TypeScript 5.9 on each. Start from the repository root. Compiler samples use the root compiler; the PCF projects have an isolated toolchain.
 
 ```sh
 npm ci --include=dev
