@@ -7,7 +7,7 @@ These are two runnable PCF projects, not the compiler fixtures in `samples/`. Ea
 | `standard` | [ReloadExamples.StandardText](standard/StandardText/index.ts) | Native HTML text input in the PCF container |
 | `virtual` | [ReloadExamples.VirtualText](virtual/VirtualText/index.ts) | Fluent UI `TextField` returned to the host as a React element |
 
-Both use `pcf-scripts` 1.51.1 and TypeScript 5.9.3. The virtual manifest requests the platform's React 16.14.0 and Fluent UI 8.121.1 libraries. The projects share a separate npm workspace, lockfile and compiler under `examples/`.
+Both use `pcf-scripts` 1.51.1 and TypeScript 5.9.3. The virtual manifest requests the platform's React 16.14.0 and Fluent UI 8.121.1 libraries. Fluent UI is a dependency of the example text field, not the reloader. The integration test loads the example’s installed Fluent UI browser build and checks the React and Fluent versions against the manifest. The projects share a separate npm workspace, lockfile and compiler under `examples/`.
 
 ## Run the automated check
 
@@ -20,7 +20,7 @@ npm run test:pcf
 
 This needs npm registry access, not a Power Apps account or .NET. It builds and packs this checkout, installs the tarball in a temporary copy of the projects, patches only that copy's TypeScript compiler, and compiles the standard project with `pcf-scripts start` and the virtual project with `pcf-scripts start watch`. Only the external harness process is stubbed; the test sets `wsAddress` in the temporary configs without overriding activation. The test loads the webpack bundles from a loopback server into jsdom. A small PCF host supplies React, Fluent UI, registration, and field updates. A Socket.IO server sends the BrowserSync `browser:reload` event.
 
-The test edits three instances on one page, checks each bound value before and after reload, verifies disabled mode and cleanup, and deliberately returns a missing script for each manual retry test. **Two script load errors are expected** during those tests. Separate development and production builds must register both controls without reloader code. This simulation doesn't replace checking the real test harness and model-driven form.
+The test edits three instances on one page, checks each bound value before and after reload, verifies disabled mode and cleanup, and deliberately returns a missing script for each manual retry test. Script load errors are expected during the error and retry tests. Separate development and production builds must register both controls without reloader code. This simulation doesn't replace checking the real test harness and model-driven form.
 
 ## Run a reference control
 

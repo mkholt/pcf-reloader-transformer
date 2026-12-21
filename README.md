@@ -54,7 +54,7 @@ npx ts-patch install
 
 Repeat `npx ts-patch install` after reinstalling dependencies. The package does not patch your compiler automatically. The PCF webpack build uses the installed compiler; for a standalone compile, `npx tspc -p tsconfig.json` loads the plugin without persistently patching TypeScript, but injection requires `enabled: true` in a development-only configuration.
 
-The React wrapper uses React and Fluent UI v8. The virtual-control build test uses React and React DOM 16.14.0 with `@fluentui/react` 8.121.1 and declares the matching React and Fluent platform libraries in the manifest. It does not require React or Fluent UI for standard controls.
+Standard controls need no React, React DOM or Fluent UI. Virtual controls use the host's React to return an element and update it when a new bundle loads. The reloader uses native HTML controls, so it needs neither Fluent UI nor its own React DOM renderer. The [virtual example](examples/virtual) uses Fluent UI for its own text field to exercise PCF platform libraries.
 
 ## Usage
 ![PCF Reloader in action](./public/demo.gif)

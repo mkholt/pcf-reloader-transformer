@@ -145,7 +145,7 @@ describe('React Wrapper class', () => {
 
 		// Then
 		expect(wrapped.destroy).toHaveBeenCalled()
-		screen.getByText("Reloading...")
+		expect(screen.getByRole("status").textContent).toContain("Reloading...")
 
 		const newScriptTag = getScriptTag()
 		expect(newScriptTag.src).toBe(currentScript.src + "#999999999")
@@ -225,8 +225,6 @@ describe('React Wrapper class', () => {
 		expect(logSpy).not.toHaveBeenCalledWith(`Replacing wrapped instance of COMPONENT_NAME`)
 		expect(errorSpy).toHaveBeenCalledWith("An error occurred loading the COMPONENT_NAME component:", undefined)
 
-		vi.advanceTimersToNextTimer()
-
 		expect(getByRole("alert").textContent).toContain("An error occurred loading the component")
 
 		fireEvent.click(screen.getByText("Try again"))
@@ -246,7 +244,7 @@ describe('React Wrapper class', () => {
 		render(reloader.updateView(context))
 
 		vi.useFakeTimers().setSystemTime(1000)
-		const reloadButton = screen.getByTitle("Refresh component")
+		const reloadButton = screen.getByRole("button", { name: "Refresh component" })
 		
 		// When
 		fireEvent.click(reloadButton)
@@ -254,7 +252,7 @@ describe('React Wrapper class', () => {
 		// Then
 		const newScriptTag = getScriptTag()
 		expect(newScriptTag.src).toBe(currentScript.src + "#1000")
-		screen.getByText("Reloading...")
+		expect(screen.getByRole("status").textContent).toContain("Reloading...")
 	})
 
 	it('does not render reload button if show force reload is false', () => {
@@ -270,7 +268,7 @@ describe('React Wrapper class', () => {
 		render(reloader.updateView(context))
 
 		// Then
-		expect(screen.queryByTitle("Refresh")).toBeNull()
+		expect(screen.queryByRole("button", { name: "Refresh component" })).toBeNull()
 		expect(wrapped.init).toHaveBeenCalledWith(context, noc, state)
 	})
 

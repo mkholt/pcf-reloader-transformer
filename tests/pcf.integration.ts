@@ -2,9 +2,9 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
-import * as Fluent from '@fluentui/react'
 import { fireEvent, within } from '@testing-library/dom'
 import React from 'react'
 import ReactDOM from 'react-dom'
@@ -13,7 +13,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 // Serve the actual webpack bundles so document.currentScript and subsequent
 // reloads work as in the browser. No connection to a live PCF tenant is needed.
-declare const jsdom: { window: Window }
+declare const jsdom: { window: Window & { FluentUIReact: unknown } }
 const bundles = new Map<string, string>()
 const server = createServer((req, res) => {
 	const bundle = bundles.get(req.url ?? '')
@@ -55,6 +55,27 @@ async function buildForHarness(project: string, address: string, watch: boolean)
 	}
 }
 
+// Load the example's pinned browser build with the host's React instance.
+// The transformer and its unit tests have no Fluent UI dependency.
+function loadPlatformLibraries(cwd: string) {
+	const consumer = createRequire(join(cwd, 'virtual/package.json'))
+	const manifest = readFileSync(join(cwd, 'virtual/VirtualText/ControlManifest.Input.xml'), 'utf8')
+	const xml = new DOMParser().parseFromString(manifest, 'application/xml')
+	const version = (name: string) => xml.querySelector(`platform-library[name="${name}"]`)?.getAttribute('version')
+	expect(React.version).toBe(version('React'))
+	expect(ReactDOM.version).toBe(version('React'))
+	expect(consumer('react/package.json').version).toBe(version('React'))
+	expect(consumer('react-dom/package.json').version).toBe(version('React'))
+	const fluent = consumer.resolve('@fluentui/react/package.json')
+	expect(consumer(fluent).version).toBe(version('Fluent'))
+	Object.assign(jsdom.window, { React, ReactDOM, Reactv16: React })
+	const script = document.createElement('script')
+	script.textContent = readFileSync(join(dirname(fluent), 'dist/fluentui-react.umd.js'), 'utf8')
+	document.head.appendChild(script)
+	expect(jsdom.window.FluentUIReact).toBeDefined()
+	Object.assign(jsdom.window, { FluentUIReactv81211: jsdom.window.FluentUIReact })
+}
+
 beforeAll(async () => {
 	server.listen(0, '127.0.0.1')
 	await once(server, 'listening')
@@ -65,8 +86,6 @@ beforeAll(async () => {
 	if (!cwd) throw Error('Run via npm run test:pcf')
 	writeFileSync(join(cwd, 'test-harness.cjs'), "console.log('PCF harness ready')")
 	Object.assign(jsdom.window, {
-		Reactv16: React,
-		FluentUIReactv81211: Fluent,
 		ComponentFramework: { registerControl: controls.set.bind(controls) }
 	})
 	for (const [project, name] of [['standard', 'StandardText'], ['virtual', 'VirtualText']]) {
@@ -76,6 +95,9 @@ beforeAll(async () => {
 		if (project === 'virtual') {
 			expect(bundle).toContain('Reactv16')
 			expect(bundle).toContain('FluentUIReactv81211')
+			loadPlatformLibraries(cwd)
+		} else {
+			expect(bundle).not.toMatch(/Reactv16|FluentUIReact|react-dom|@fluentui/)
 		}
 		bundles.set(`/${name}.js`, bundle)
 		const script = document.createElement('script')
@@ -153,10 +175,51 @@ it('reloads multiple controls over BrowserSync without mixing their bound values
 	expect(document.querySelector('[data-testid="reloader-script"]')).toBeNull()
 })
 
-it.each([
-	['StandardText', 'PCF Reloader: Reload component'],
-	['VirtualText', 'Refresh component']
-])('recovers %s from a missing bundle on manual reload', async (name, title) => {
+it('renders the same native refresh button and spinner for standard and virtual controls', async () => {
+	const instances = [mount('StandardText', ''), mount('VirtualText', '')]
+	try {
+		const [standard, virtual] = instances.map(({ container }) =>
+			within(container).getByRole('button', { name: 'Refresh component' }))
+		expect(standard.outerHTML).toBe(virtual.outerHTML)
+		expect(standard.getAttribute('type')).toBe('button')
+		expect(standard.querySelector('svg')).not.toBeNull()
+
+		fireEvent.click(standard)
+		fireEvent.click(virtual)
+		const [standardStatus, virtualStatus] = instances.map(({ container }) => within(container).getByRole('status'))
+		expect(standardStatus.outerHTML).toBe(virtualStatus.outerHTML)
+		expect(standardStatus.textContent).toBe('Reloading...')
+		expect(standardStatus.querySelector('.reloader-spinner')).not.toBeNull()
+		await vi.waitFor(() => instances.forEach(instance => {
+			expect(within(instance.container).queryByRole('status')).toBeNull()
+			expect(instance.input()).not.toBeNull()
+		}))
+	} finally {
+		instances.forEach(instance => instance.destroy())
+	}
+})
+
+it('renders identical errors and retry buttons apart from the control name', async () => {
+	const names = ['StandardText', 'VirtualText']
+	const instances = names.map(name => mount(name, ''))
+	const originals = new Map(bundles)
+	try {
+		bundles.clear()
+		for (const { container } of instances) fireEvent.click(within(container).getByTitle('Refresh component'))
+		const alerts = await Promise.all(instances.map(({ container }) => within(container).findByRole('alert')))
+		const markup = alerts.map((alert, i) => {
+			expect(alert.textContent).toContain(names[i])
+			expect(within(alert).getByRole('button', { name: 'Try again' }).getAttribute('type')).toBe('button')
+			return alert.outerHTML.replace(names[i], 'Control')
+		})
+		expect(markup[0]).toBe(markup[1])
+	} finally {
+		for (const [url, bundle] of originals) bundles.set(url, bundle)
+		instances.forEach(instance => instance.destroy())
+	}
+})
+
+it.each(['StandardText', 'VirtualText'])('recovers %s from a missing bundle on manual reload', async name => {
 	const instance = mount(name, 'keep me')
 	const url = `/${name}.js`
 	const original = bundles.get(url)!
@@ -164,7 +227,7 @@ it.each([
 	try {
 		// Simulate a failed build, then a successful rebuild before retrying.
 		bundles.delete(url)
-		fireEvent.click(instance.container.querySelector(`[title="${title}"]`)!)
+		fireEvent.click(within(instance.container).getByTitle('Refresh component'))
 		const retry = await within(instance.container).findByText('Try again')
 		bundles.set(url, original)
 		fireEvent.click(retry)

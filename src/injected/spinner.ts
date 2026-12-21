@@ -1,6 +1,8 @@
 const spinnerStyle = `
 	.reloader-container {
 		display: flex;
+		align-items: center;
+		min-height: 26px;
 		gap: 6px;
 	}
 
@@ -19,6 +21,10 @@ const spinnerStyle = `
 		height: 16px;
 	}
 
+	@media (prefers-reduced-motion: reduce) {
+		.reloader-spinner { animation: none; }
+	}
+
 	@keyframes reloader-spinner {
 		0% {
 			transform: rotate(0deg);
@@ -29,26 +35,23 @@ const spinnerStyle = `
 	}
 `
 
-const getStyle = () => {
-	const style = document.createElement("style")
-	style.innerHTML = spinnerStyle
+export default function Spinner(showForceReload: boolean): HTMLElement {
+	const style = document.createElement('style')
+	style.textContent = spinnerStyle
 
-	return style
-}
+	const status = document.createElement('div')
+	status.className = 'reloader-container'
+	status.setAttribute('role', 'status')
+	status.setAttribute('data-testid', 'reloading-container')
+	// Leave room for the 24px refresh button when it is visible.
+	if (showForceReload) status.style.paddingLeft = '30px'
 
-const Spinner = () => {
-	const container = document.createElement("div")
-	container.className = "reloader-container"
-	
-	const spinner = document.createElement("div")
-	spinner.className = "reloader-spinner"
+	const spinner = document.createElement('span')
+	spinner.className = 'reloader-spinner'
+	spinner.setAttribute('aria-hidden', 'true')
+	status.append('Reloading...', spinner)
 
-	const reloading = document.createElement("div")
-	reloading.setAttribute("data-testid", "reloading-container")
-	reloading.textContent = "Reloading..."
-
-	container.append(getStyle(), reloading, spinner)
+	const container = document.createElement('div')
+	container.append(style, status)
 	return container
 }
-
-export default Spinner
