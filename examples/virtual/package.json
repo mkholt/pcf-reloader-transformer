@@ -12,7 +12,7 @@
     "refreshTypes": "pcf-scripts refreshTypes"
   },
   "dependencies": {
-    "@fluentui/react": "8.121.1",
+    "@fluentui/react": "8.125.11",
     "react": "16.14.0",
     "react-dom": "16.14.0"
   },
