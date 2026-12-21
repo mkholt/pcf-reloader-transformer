@@ -10,15 +10,10 @@ updates:
         patterns: ['eslint', '@eslint/*', '@stylistic/*', 'typescript-eslint', 'globals']
         update-types: [minor, patch]
       tests:
-        patterns: ['vitest', '@vitest/*', 'vitest-mock-extended', 'mock-socket', 'jsdom', '@testing-library/*']
+        patterns: ['vitest', '@vitest/*', 'vitest-mock-extended', 'mock-socket', 'jsdom', '@testing-library/dom']
         update-types: [minor, patch]
     # Review PCF peers separately. Compiler majors require a matching patcher and CI matrix.
     ignore:
-      # Upgrade both testing libraries together when moving beyond PCF React 16.
-      - dependency-name: '@testing-library/react'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@testing-library/dom'
-        update-types: ['version-update:semver-major']
       # Platform React and its types move with the PCF manifest, not independently.
       - dependency-name: react
         update-types: ['version-update:semver-major']

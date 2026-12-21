@@ -5,7 +5,8 @@ import { expect, it } from 'vitest'
 
 const root = createRequire(import.meta.url)
 const pkg = root('../package.json')
-const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages['']
+const packages = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages
+const lock = packages['']
 
 it('records the published peer contract in the lockfile', () => {
 	expect(lock.peerDependencies).toEqual(pkg.peerDependencies)
@@ -30,11 +31,9 @@ it('keeps rendering libraries optional and Fluent UI out of the transformer', ()
 	expect(pkg.devDependencies['@fluentui/react']).toBeUndefined()
 })
 
-it('shares one compatible DOM Testing Library with React Testing Library', () => {
-	const reactLibrary = root('@testing-library/react/package.json')
-	const range = reactLibrary.dependencies?.['@testing-library/dom'] ?? reactLibrary.peerDependencies['@testing-library/dom']
+it('uses one DOM Testing Library installation without React Testing Library', () => {
+	const libraries = Object.keys(packages).filter(path => /node_modules\/@testing-library\/(dom|react)$/.test(path))
+	expect(libraries).toEqual(['node_modules/@testing-library/dom'])
 	const dom = root('@testing-library/dom/package.json')
-	expect(semver.satisfies(dom.version, range), `${dom.version} vs ${range}`).toBe(true)
-	const fromReactLibrary = createRequire(root.resolve('@testing-library/react'))
-	expect(fromReactLibrary.resolve('@testing-library/dom')).toBe(root.resolve('@testing-library/dom'))
+	expect(semver.satisfies(dom.version, pkg.devDependencies['@testing-library/dom'])).toBe(true)
 })

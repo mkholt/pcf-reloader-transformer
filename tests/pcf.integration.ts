@@ -10,6 +10,7 @@ import React from 'react'
 import ReactDOM from 'react-dom'
 import { Server } from 'socket.io'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { createReactHost } from './utils/reactHost'
 
 // Serve the actual webpack bundles so document.currentScript and subsequent
 // reloads work as in the browser. No connection to a live PCF tenant is needed.
@@ -115,6 +116,7 @@ function mount(name: string, initial: string | null) {
 	const Control = controls.get(`ReloadExamples.${name}`)!
 	const control = new Control()
 	const container = document.body.appendChild(document.createElement('div'))
+	const host = name === 'VirtualText' ? createReactHost(container) : undefined
 	const onEdit = vi.fn()
 	const context = {
 		parameters: { value: { raw: initial } },
@@ -122,14 +124,17 @@ function mount(name: string, initial: string | null) {
 	} as unknown as ComponentFramework.Context<Inputs>
 	const render = () => {
 		const view = control.updateView(context)
-		if (React.isValidElement(view)) ReactDOM.render(view, container)
+		if (host) {
+			if (!React.isValidElement(view)) throw Error('Virtual control did not return a React element')
+			host.render(view)
+		}
 	}
 	// Simulate the host accepting the bound output and issuing an updateView.
 	const notify = vi.fn(() => {
 		context.parameters.value.raw = control.getOutputs?.().value ?? null
 		render()
 	})
-	if (name === 'VirtualText') control.init(context, notify, {})
+	if (host) control.init(context, notify, {})
 	else control.init(context, notify, {}, container)
 	render()
 	return {
@@ -137,7 +142,7 @@ function mount(name: string, initial: string | null) {
 		input: () => container.querySelector('input')!,
 		destroy() {
 			control.destroy()
-			if (name === 'VirtualText') ReactDOM.unmountComponentAtNode(container)
+			host?.unmount()
 			container.remove()
 		}
 	}
