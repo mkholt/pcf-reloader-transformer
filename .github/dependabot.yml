@@ -10,7 +10,7 @@ updates:
         patterns: ['eslint', '@eslint/*', '@stylistic/*', 'typescript-eslint', 'globals']
         update-types: [minor, patch]
       tests:
-        patterns: ['vitest', '@vitest/*', 'vitest-mock-extended', 'mock-socket', 'jsdom', '@testing-library/*']
+        patterns: ['vitest', '@vitest/*', 'vitest-mock-extended', 'mock-socket', 'jsdom', '@testing-library/dom']
         update-types: [minor, patch]
     # Review PCF peers separately. Compiler majors require a matching patcher and CI matrix.
     ignore:
@@ -40,6 +40,9 @@ updates:
         update-types: [minor, patch]
     # pcf-scripts 1.51.1 supports only ESLint 8/9 and TypeScript 4/5.
     ignore:
+      # The virtual example must match the exact platform library in its manifest.
+      - dependency-name: '@fluentui/react'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
       - dependency-name: eslint
         update-types: ['version-update:semver-major']
       - dependency-name: '@eslint/js'
