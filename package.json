@@ -1,6 +1,6 @@
 {
   "name": "pcf-reloader-transformer",
-  "version": "1.3.0",
+  "version": "0.0.0-development",
   "description": "Automatic refreshing of PCF components when embedded on a model-driven App in Dynamics365",
   "main": "dist/index.js",
   "scripts": {
@@ -9,14 +9,16 @@
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "setup:pcf": "npm run build && node scripts/pcf.mjs",
-    "test:pcf": "npm run build && node scripts/pcf.mjs --verify",
+    "test:pcf": "npm run build && npm run verify:pcf",
+    "verify:pcf": "node scripts/pcf.mjs --verify",
     "lint": "eslint src/ tests/",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "prepare": "npm run clean && npm run build",
     "typecheck": "tsc -p tests/tsconfig.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "keywords": [
     "typescript",
@@ -54,6 +56,7 @@
     "pcf-start": "1.51.1",
     "react": "16.14.0",
     "react-dom": "16.14.0",
+    "semver": "7.8.6",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1",
     "ts-patch": "3.3.0",

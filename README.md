@@ -17,6 +17,7 @@ TypeScript transformer for reloading PCF controls during development on model-dr
 	- [Integrating](#integrating)
 		- [Fiddler](#fiddler)
  - [Settings](#settings)
+ - [Releasing](#releasing)
 
 
 ## Motivation
@@ -40,6 +41,8 @@ Use this transformer **only in development**. It injects a reload connection and
 | 6.0.3 | 4.0.1 | `tspc` and the compiler API, **not** `pcf-scripts` 1.51.1 |
 
 Use the first pair for PCF projects. `pcf-scripts` 1.51.1 declares TypeScript 4 or 5 support, so don't force TypeScript 6 into that build. TypeScript 4 and 7 are not supported by this version of the transformer. Install the matching `ts-patch` peer explicitly alongside TypeScript.
+
+Use `pcf-reloader-transformer@latest` for the stable channel or `pcf-reloader-transformer@next` to test a prerelease once available. The channels move independently; `next` can still reference an older candidate after a stable release.
 
 In a PCF project with `pcf-start` installed:
 
@@ -186,3 +189,14 @@ npm run test:pcf
 To run the PCF harness manually, use `npm run setup:pcf`, then `cd examples` and `npm start --workspace standard` or `npm start --workspace virtual`. Substitute `npm run watch` for `npm start` to recompile on changes. See the [verification guide](examples/README.md) for the model-driven form checklist.
 
 To repeat the compiler checks on TypeScript 6, use `npm install --include=dev --no-save --ignore-scripts typescript@6.0.3 ts-patch@4.0.1`, then rerun type-checking, lint, Vitest and the sample build. Restore the locked pair with `npm ci --include=dev`.
+
+## Releasing
+
+After CI passes, push a new version tag on the reviewed commit to trigger the [release workflow](.github/workflows/release.yml). Use `vMAJOR.MINOR.PATCH` for stable releases or add a prerelease suffix such as `-rc.1`.
+
+| Git tag | npm version | npm dist-tag | GitHub Release |
+| --- | --- | --- | --- |
+| `v2.0.0-rc.1` | `2.0.0-rc.1` | `next` | Prerelease |
+| `v2.0.0` | `2.0.0` | `latest` | Latest stable release |
+
+To promote a release candidate, tag the same commit with the stable version.
