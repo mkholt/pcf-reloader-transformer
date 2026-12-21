@@ -1,6 +1,9 @@
-import { PluginConfig } from 'ts-patch';
+// Keep the public options independent of ts-patch's Node-only installer types.
+export type IPluginConfig = {
+	/** ts-patch registration fields, omitted when invoking the transformer directly. */
+	transform?: string
+	type?: 'config'
 
-export type IPluginConfig = PluginConfig & {
 	/** Override automatic activation for pcf-scripts start and start watch. */
 	enabled?: boolean
 

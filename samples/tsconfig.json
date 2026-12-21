@@ -10,7 +10,10 @@
 		"rootDir": ".",
 		"outDir": "./out",
 		"types": ["powerapps-component-framework"],
-		"paths": {"pcf-reloader-transformer/*": ["../*"]},
+		"paths": {
+			"pcf-reloader-transformer": ["../dist/index.d.ts"],
+			"pcf-reloader-transformer/*": ["../*"]
+		},
 		"plugins": [
 			{
 				"transform": "../dist/index.js",

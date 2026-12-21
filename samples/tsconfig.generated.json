@@ -1,6 +1,6 @@
 {
 	"extends": "./tsconfig.json",
-	"compilerOptions": { "noEmit": true, "plugins": [] },
-	"include": ["*.generated.ts"],
+	"compilerOptions": { "noEmit": true, "rootDir": "..", "plugins": [] },
+	"include": ["*.generated.ts", "../examples/verify-package.ts"],
 	"exclude": ["out"]
 }

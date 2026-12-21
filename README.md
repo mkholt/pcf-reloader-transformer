@@ -17,6 +17,7 @@ TypeScript transformer for reloading PCF controls during development on model-dr
 	- [Integrating](#integrating)
 		- [Fiddler](#fiddler)
  - [Settings](#settings)
+ - [Development and verification](#development-and-verification)
  - [Releasing](#releasing)
 
 
@@ -33,14 +34,14 @@ However, having to fully reload the form on each change quickly gets annoying. T
 
 ## Installation
 
-Use this transformer **only in development**. It injects a reload connection and loads replacement scripts into the page. Leave `enabled` unset for automatic harness detection. Stop the harness and rebuild before deploying; never package a bundle left over from a harness session.
+The transformer requires Node.js 22.15 or later. Use it **only in development**. It injects a reload connection and loads replacement scripts into the page. Leave `enabled` unset for automatic harness detection. Stop the harness and rebuild before deploying; never package a bundle left over from a harness session.
 
 | TypeScript | ts-patch | Verified build path |
 | --- | --- | --- |
 | 5.9.3 | 3.3.0 | `pcf-scripts` 1.51.1 (standard and virtual controls), `tspc` |
 | 6.0.3 | 4.0.1 | `tspc` and the compiler API, **not** `pcf-scripts` 1.51.1 |
 
-Use the first pair for PCF projects. `pcf-scripts` 1.51.1 declares TypeScript 4 or 5 support, so don't force TypeScript 6 into that build. TypeScript 4 and 7 are not supported by this version of the transformer. Install the matching `ts-patch` peer explicitly alongside TypeScript.
+Use the first pair for PCF projects. `pcf-scripts` 1.51.1 declares TypeScript 4 or 5 support, so don't force TypeScript 6 into that build. TypeScript 4 and 7 are not supported by this version of the transformer. Install the matching `ts-patch` peer explicitly for `tsconfig.json` plugins. It is optional when using the TypeScript compiler API directly.
 
 Use `pcf-reloader-transformer@latest` for the stable channel or `pcf-reloader-transformer@next` to test a prerelease once available. The channels move independently; `next` can still reference an older candidate after a stable release.
 
@@ -171,7 +172,7 @@ Omit to detect `pcf-scripts start` and `pcf-scripts start watch` automatically. 
 
 ## Development and verification
 
-Use Node.js 22.15+ on the 22.x line, 24.x or 26.x. CI tests both TypeScript versions on all three Node.js lines and runs the PCF bundle checks with TypeScript 5.9 on each. Start from the repository root. Compiler samples use the root compiler; the PCF projects have an isolated toolchain.
+For repository development, use Node.js 22.18+ on the 22.x line, 24.x or 26.x. The lint toolchain requires a newer Node 22 patch than the published transformer. CI tests both TypeScript versions on all three Node.js lines and runs the PCF bundle checks with TypeScript 5.9 on each. Start from the repository root. Compiler samples use the root compiler; the PCF projects have an isolated toolchain.
 
 ```sh
 npm ci --include=dev
@@ -182,9 +183,11 @@ npm run sample
 npm run test:pcf
 ```
 
+`npm run lint` uses ESLint 10 for source, tests, configuration and automation scripts. The reference projects use their own ESLint 9 flat config because `pcf-scripts` 1.51.1 accepts only ESLint 8 or 9.
+
 `npm run sample` builds the plugin, runs it via `tspc`, checks that the emitted code actually includes the wrapper, and type-checks the generated sources.
 
-`npm run test:pcf` installs the packed plugin in a temporary copy of the [standard and virtual reference projects](examples/README.md). It validates manifests, runs the real development bundles in a simulated host, exercises reload and error recovery, and checks that production bundles exclude the reloader. It needs registry access, not a Power Apps tenant.
+`npm run test:pcf` installs the packed plugin in a temporary copy of the [standard and virtual reference projects](examples/README.md). It checks the installed package contents, resolves the CommonJS entry point, type-checks the exported `IPluginConfig` and injected modules, and lints both controls. It then validates manifests, runs the real development bundles in a simulated host, exercises reload and error recovery, and checks that production bundles exclude the reloader. It needs registry access, not a Power Apps tenant.
 
 To run the PCF harness manually, use `npm run setup:pcf`, then `cd examples` and `npm start --workspace standard` or `npm start --workspace virtual`. Substitute `npm run watch` for `npm start` to recompile on changes. See the [verification guide](examples/README.md) for the model-driven form checklist.
 
