@@ -3,7 +3,8 @@ import {
 	ComponentWrapper,
 	Connection,
 } from '../connect/connection';
-import { log } from '../logger';
+import { error, log } from '../logger';
+import { findPuddleResources, refreshOverride } from '../puddle';
 
 type ReloadParams<IInputs, TEvents> = {
 	context: ComponentFramework.Context<IInputs, TEvents>
@@ -12,7 +13,16 @@ type ReloadParams<IInputs, TEvents> = {
 	container?: HTMLDivElement
 }
 
-const isScript = (s: HTMLOrSVGScriptElement|null): s is HTMLScriptElement => !!(s as HTMLScriptElement)?.src;
+// Puddle can preserve a relative src. Resolve it in the script's own document
+// before looking up the page API, which may live in a parent frame.
+function bundleUrl(script: HTMLOrSVGScriptElement | null): URL | undefined {
+	if (!script || !('src' in script) || !script.src) return undefined
+	try {
+		return new URL(script.src, script.baseURI)
+	} catch {
+		return undefined
+	}
+}
 
 // ReactControl extends StandardControl in PCF, but returns a React element from updateView.
 export type WrappedControl<IInputs = unknown, IOutputs = unknown, TEvents = unknown> =
@@ -21,7 +31,8 @@ export type WrappedControl<IInputs = unknown, IOutputs = unknown, TEvents = unkn
 
 export abstract class BaseControl<IInputs, IOutputs, TEvents, ControlType extends WrappedControl<IInputs, IOutputs, TEvents>> implements ComponentWrapper {
 	private _connection: Connection
-	private _remoteUrl: string
+	private _remoteUrl?: URL
+	private _reloadAttempt = 0
 
 	protected className: string
 	protected wrapped: ControlType|undefined
@@ -32,17 +43,38 @@ export abstract class BaseControl<IInputs, IOutputs, TEvents, ControlType extend
 		log(`PCF Reloader initialized for ${className}`)
 		this.className = className
 		this._connection = connection
-		this._remoteUrl = isScript(script) ? script.src : ""
+		this._remoteUrl = bundleUrl(script)
 		this.showForceReload = showForceReload
 		this.buildWrapped()
 	}
 
 	private _scriptTag: HTMLScriptElement|undefined
 	reloadComponent(): void {
-		// If we don't have a remote-url, abort
-		if (!this._remoteUrl)
-			return
+		const url = this._remoteUrl
+		if (!url) return
 
+		const attempt = ++this._reloadAttempt
+		// about:blank helper frames inherit an origin even though their URL has none.
+		const origin = window.location.origin === 'null' ? window.origin : window.location.origin
+		const resources = url.origin === origin ? findPuddleResources(window) : undefined
+		if (!resources) {
+			this.replaceComponent(url)
+			return
+		}
+
+		// Puddle intercepts the src assignment itself. Keep the active control usable
+		// until the override is ready, ignoring superseded or disposed requests.
+		void refreshOverride(resources, url.href).then(ready => {
+			if (attempt !== this._reloadAttempt) return
+			if (!ready) {
+				error(`Puddle could not confirm the refresh for ${this.className}. Reload skipped; retry when ready.`)
+				return
+			}
+			this.replaceComponent(url)
+		})
+	}
+
+	private replaceComponent(url: URL): void {
 		// Destroy the wrapped component, if initialized
 		if (this.wrapped) {
 			this.wrapped.destroy()
@@ -64,7 +96,7 @@ export abstract class BaseControl<IInputs, IOutputs, TEvents, ControlType extend
 		this._scriptTag.onerror = (event) => this.onScriptError(event as ErrorEvent)
 
 		// Set the source
-		this._scriptTag.src = this._remoteUrl + "#" + +(new Date())
+		this._scriptTag.src = url.href + "#" + Date.now()
 
 		// Add the script tag to the document
 		window.document.body.appendChild(this._scriptTag)
@@ -118,7 +150,8 @@ export abstract class BaseControl<IInputs, IOutputs, TEvents, ControlType extend
 
 	destroy(): void {
 		this.removeScript()
-		this._remoteUrl = ''
+		this._remoteUrl = undefined
+		this._reloadAttempt++
 		// Disconnect from the socket
 		this._connection.Disconnect();
 

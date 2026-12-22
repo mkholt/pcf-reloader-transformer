@@ -15,6 +15,7 @@ TypeScript transformer for reloading PCF controls during development on model-dr
  - [Usage](#usage)
 	- [Running the transformer](#running-the-transformer)
 	- [Integrating](#integrating)
+		- [Puddle (experimental)](#puddle-experimental)
 		- [Fiddler](#fiddler)
  - [Settings](#settings)
  - [Development and verification](#development-and-verification)
@@ -83,7 +84,7 @@ For a list of available settings see [Settings](#settings)
 ### Integrating
 The transformer wraps named classes implementing `ComponentFramework.StandardControl<IInputs, IOutputs>` or `ComponentFramework.ReactControl<IInputs, IOutputs>`. Both support a third type argument for manifest events. The wrapper forwards the current context, output callback, state and optional `getOutputs()` to the active instance. Virtual controls return a React element rather than rendering into a container.
 
-The code will listen for messages passed to the [PCF Test Harness](https://docs.microsoft.com/en-us/powerapps/developer/component-framework/debugging-custom-controls#debugging-using-the-browser-test-harness), unload the PCF, reload the `bundle.js`, and re-initialize the PCF with the current context.
+Keep the PCF test harness running for build notifications. To load local code on a model-driven form, use either Puddle or Fiddler to serve the instrumented `bundle.js` in place of the deployed bundle. The reloader then replaces the control in place using the latest PCF context.
 
 By default, the transformer activates only when `pcf-scripts` compiles the control for the harness:
 
@@ -97,10 +98,22 @@ By default, the transformer activates only when `pcf-scripts` compiles the contr
 
 The command matters, not the npm script name, `NODE_ENV` or `--buildMode`. A harness command still injects if you pass a production build mode to it. Use a separate `pcf-scripts build --buildMode production` for deployment.
 
-#### Fiddler
-The easiest way to get the updated bundle on the form is to inject it using Fiddler.
+#### Puddle (experimental)
 
-After publishing the component for the first time, an AutoResponder rule on the following format:
+With a Puddle build that exposes the page API v1, you can test **without Fiddler**. No transformer setting is needed.
+
+1. Deploy the normal, uninstrumented control to a development environment and add it to the form. Run `pcf-scripts start watch` locally.
+2. In Puddle, enable the environment and grant access to the output folder containing the compiled `ControlManifest.xml` and `bundle.js`.
+3. Under **Manage workspace → PCF components**, scan for components, select **Override** for the desired build, and save. Refresh the form once to load the local bundle.
+4. Edit and save the control, or click its refresh button. The reloader waits for `window.__puddle.api.v1.resources.refresh()` before replacing the running instance. The default cascade refreshes the component's declared assets as well; it does not replace stylesheets already on the page.
+
+The reloader looks for a ready API in the current frame and then in accessible same-origin parents. Puddle must be able to intercept scripts in the frame loading the control. If a refresh is unavailable or fails, the current control stays active. Check Puddle's folder access and build output, then retry. Disable the override when testing the deployed version.
+
+#### Fiddler
+
+Existing Fiddler rules continue to work. With no ready Puddle API, or when Puddle reports `not-overridden` for a bundle, the reloader uses the normal script request. To use Fiddler for a bundle previously selected in Puddle, remove that Puddle override and reload the form.
+
+After publishing the component for the first time, configure an AutoResponder rule like this:
 
 | If request matches...                                                     | then respond with...                                           |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------- |

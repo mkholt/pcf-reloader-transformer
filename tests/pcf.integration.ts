@@ -14,7 +14,10 @@ import { createReactHost } from './utils/reactHost'
 
 // Serve the actual webpack bundles so document.currentScript and subsequent
 // reloads work as in the browser. No connection to a live PCF tenant is needed.
-declare const jsdom: { window: Window & { FluentUIReact: unknown } }
+declare const jsdom: {
+	window: Window & { FluentUIReact: unknown }
+	reconfigure(options: { url: string }): void
+}
 const bundles = new Map<string, string>()
 const server = createServer((req, res) => {
 	const bundle = bundles.get(req.url ?? '')
@@ -83,6 +86,7 @@ beforeAll(async () => {
 	const addr = server.address()
 	if (!addr || typeof addr === 'string') throw Error('Unable to start test server')
 	const address = `http://127.0.0.1:${addr.port}`
+	jsdom.reconfigure({ url: `${address}/main.aspx` })
 	const cwd = process.env.PCF_PROJECTS
 	if (!cwd) throw Error('Run via npm run test:pcf')
 	writeFileSync(join(cwd, 'test-harness.cjs'), "console.log('PCF harness ready')")
@@ -147,6 +151,70 @@ function mount(name: string, initial: string | null) {
 		}
 	}
 }
+
+it.each(['StandardText', 'VirtualText'])('waits for Puddle before replacing the running %s bundle', async name => {
+	const url = `/${name}.js`
+	const original = bundles.get(url)!
+	const instance = mount(name, 'initial')
+	const previous = instance.input()
+	let confirm!: () => void
+	const refresh = vi.fn(() => new Promise(resolve => {
+		confirm = () => resolve({ status: 'refreshed' })
+	}))
+	Object.assign(jsdom.window, { __puddle: { ready: true, api: { v1: { resources: { refresh } } } } })
+	try {
+		// No replacement is available until the simulated disk read finishes.
+		bundles.delete(url)
+		if (name === 'StandardText') {
+			await vi.waitFor(() => expect(browserSync.sockets.size).toBe(1))
+			browserSync.emit('browser:reload')
+		} else {
+			fireEvent.click(within(instance.container).getByTitle('Refresh component'))
+		}
+		await vi.waitFor(() => expect(refresh).toHaveBeenCalledWith(new URL(url, document.baseURI).href))
+		expect(instance.input()).toBe(previous)
+		expect(document.querySelector('[data-testid="reloader-script"]')).toBeNull()
+		fireEvent.input(previous, { target: { value: 'edited during refresh' } })
+		bundles.set(url, original)
+		confirm()
+		await vi.waitFor(() => {
+			expect(instance.input()).not.toBe(previous)
+			expect(instance.input()?.value).toBe('edited during refresh')
+		})
+	} finally {
+		Reflect.deleteProperty(jsdom.window, '__puddle')
+		bundles.set(url, original)
+		instance.destroy()
+	}
+	await vi.waitFor(() => expect(browserSync.sockets.size).toBe(0))
+})
+
+it('still loads a non-overridden bundle when Puddle cannot refresh a different control', async () => {
+	const standard = mount('StandardText', 'Puddle')
+	const virtual = mount('VirtualText', 'Fiddler')
+	const previous = [standard.input(), virtual.input()]
+	const refresh = vi.fn(async (url: string) => ({
+		status: new URL(url).pathname === '/StandardText.js' ? 'unavailable' : 'not-overridden'
+	}))
+	Object.assign(jsdom.window, { __puddle: { ready: true, api: { v1: { resources: { refresh } } } } })
+	try {
+		await vi.waitFor(() => expect(browserSync.sockets.size).toBe(2))
+		browserSync.emit('browser:reload')
+		await vi.waitFor(() => {
+			expect(refresh).toHaveBeenCalledTimes(2)
+			expect(virtual.input()).not.toBe(previous[1])
+			expect(virtual.input()?.value).toBe('Fiddler')
+		})
+		expect(standard.input()).toBe(previous[0])
+		fireEvent.input(standard.input(), { target: { value: 'still active' } })
+		expect(standard.context.parameters.value.raw).toBe('still active')
+	} finally {
+		Reflect.deleteProperty(jsdom.window, '__puddle')
+		standard.destroy()
+		virtual.destroy()
+	}
+	await vi.waitFor(() => expect(browserSync.sockets.size).toBe(0))
+})
 
 it('reloads multiple controls over BrowserSync without mixing their bound values', async () => {
 	const instances = [mount('StandardText', null), mount('StandardText', 'second'), mount('VirtualText', 'third')]
