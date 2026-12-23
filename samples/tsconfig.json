@@ -11,8 +11,8 @@
 		"outDir": "./out",
 		"types": ["powerapps-component-framework"],
 		"paths": {
-			"pcf-reloader-transformer": ["../dist/index.d.ts"],
-			"pcf-reloader-transformer/*": ["../*"]
+			"pcf-hotswap": ["../dist/index.d.ts"],
+			"pcf-hotswap/*": ["../*"]
 		},
 		"plugins": [
 			{

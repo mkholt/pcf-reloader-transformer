@@ -1,5 +1,5 @@
 const buttonStyle = `
-	.pcf-reloader-button {
+	.pcf-hotswap-button {
 		position: absolute;
 		top: 1px;
 		left: 1px;
@@ -17,13 +17,13 @@ const buttonStyle = `
 		cursor: pointer;
 	}
 
-	.pcf-reloader-button:hover {
-		background: #e5f1fb;
-		color: #005a9e;
+	.pcf-hotswap-button:hover {
+		background: #ede9fe;
+		color: #5b21b6;
 	}
 
-	.pcf-reloader-button:focus-visible {
-		outline: 2px solid #0078d4;
+	.pcf-hotswap-button:focus-visible {
+		outline: 2px solid #7c3aed;
 		outline-offset: -2px;
 	}
 `
@@ -34,7 +34,7 @@ export default function ReloadButton(onClick: () => void): HTMLElement {
 
 	const button = document.createElement('button')
 	button.type = 'button'
-	button.className = 'pcf-reloader-button'
+	button.className = 'pcf-hotswap-button'
 	button.title = 'Refresh component'
 	button.setAttribute('aria-label', button.title)
 	button.setAttribute('data-testid', 'reload-button-button')

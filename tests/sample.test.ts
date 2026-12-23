@@ -115,7 +115,7 @@ describe('Full sample compile', () => {
 		})
 
 		const replaced = filePath.replace(/\\/g, "/")
-		expect(logSpy).toHaveBeenCalledWith(`PCF Reloader already injected, skipping ${replaced}`)
+		expect(logSpy).toHaveBeenCalledWith(`PCF HotSwap already injected, skipping ${replaced}`)
 		expect(writeFileSpy).toHaveBeenCalledTimes(0)
 	})
 
@@ -139,7 +139,7 @@ describe('Full sample compile', () => {
 			}
 		})
 
-		expect(output.outputText).toContain(`pcf-reloader-transformer/dist/injected/connect/${connectionLib}`)
+		expect(output.outputText).toContain(`pcf-hotswap/dist/injected/connect/${connectionLib}`)
 		expect(output.outputText).toContain(`new _pcfReloadConnection.${connectionName}("${address}")`)
 
 		const matcher = useBrowserSync === undefined
@@ -172,7 +172,7 @@ describe('Full sample compile', () => {
 			}
 		})
 
-		expect(output.outputText).toContain(`pcf-reloader-transformer/dist/injected/connect/${connectionLib}`)
+		expect(output.outputText).toContain(`pcf-hotswap/dist/injected/connect/${connectionLib}`)
 		expect(output.outputText).toContain(`new _pcfReloadConnection.${connectionName}("${addressOut}")`)
 		expect(logSpy).toHaveBeenCalledWith(`Using protocol: ${protocol}, binding to: ${addressOut}`)
 	})

@@ -20,7 +20,7 @@ function isHarnessMode(): boolean {
 
 export default (opts: IPluginConfig = {}): ts.TransformerFactory<ts.SourceFile> => {
 	if (!(opts.enabled ?? isHarnessMode())) {
-		if (opts.verbose) log('PCF Reloader disabled, skipping transformation')
+		if (opts.verbose) log('PCF HotSwap disabled, skipping transformation')
 		return () => sourceFile => sourceFile
 	}
 
@@ -28,7 +28,7 @@ export default (opts: IPluginConfig = {}): ts.TransformerFactory<ts.SourceFile> 
 		(sourceFile: ts.SourceFile) => {
 			// Check: Source has import declaration, if yes, we back off
 			if (hasLibraryImport(sourceFile)) {
-				if (opts.verbose) log("PCF Reloader already injected, skipping " + sourceFile.fileName)
+				if (opts.verbose) log("PCF HotSwap already injected, skipping " + sourceFile.fileName)
 				return sourceFile;
 			}
 

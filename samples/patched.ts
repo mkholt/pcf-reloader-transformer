@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-empty-function */
-import * as _pcfReloadLib from 'pcf-reloader-transformer/dist/injected';
+import * as _pcfReloadLib from 'pcf-hotswap/dist/injected';
 import * as _pcfReloadConnection
-  from 'pcf-reloader-transformer/dist/injected/connect/websocket';
+  from 'pcf-hotswap/dist/injected/connect/websocket';
 import * as _pcfReloadControl
-  from 'pcf-reloader-transformer/dist/injected/controls/standardControl';
+  from 'pcf-hotswap/dist/injected/controls/standardControl';
 
 import {
   IInputs,

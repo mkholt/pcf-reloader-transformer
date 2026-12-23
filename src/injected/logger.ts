@@ -5,7 +5,7 @@ const timestamp = () => {
 	})
 }
 
-const prefix = () => ["[" + timestamp() + "]", "[pcf-reloader]"]
+const prefix = () => ["[" + timestamp() + "]", "[pcf-hotswap]"]
 
 export const log = (...args: unknown[]) => console.log(...prefix(), ...args)
 

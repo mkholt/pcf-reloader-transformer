@@ -1,4 +1,4 @@
-# PCF reload verification
+# PCF HotSwap verification
 
 These are two runnable PCF projects, not the compiler fixtures in `samples/`. Each binds a single-line text column named `value`, returns edits through `getOutputs()`, calls `notifyOutputChanged()`, and raises the `onEdit` manifest event when the host provides it.
 
@@ -66,4 +66,4 @@ Both commands inject the reloader. In watch mode, edit the label in the matching
 
 5. Stop the watcher, remove the Puddle overrides or Fiddler mappings, and run `npm run build:production --workspaces` again. Check the unmodified form without the local server. No reload buttons or BrowserSync connections should appear.
 
-**Do not deploy harness output.** Both projects configure `pcf-reloader-transformer` directly, with `enabled` omitted. `start` and `watch` launch the PCF harness; `build`, `build:dev`, `build:production`, `rebuild` and MSBuild skip injection. All modes write to the same output directories. Stop the harness and rebuild before packaging.
+**Do not deploy harness output.** Both projects configure `pcf-hotswap` directly, with `enabled` omitted. `start` and `watch` launch the PCF harness; `build`, `build:dev`, `build:production`, `rebuild` and MSBuild skip injection. All modes write to the same output directories. Stop the harness and rebuild before packaging.
