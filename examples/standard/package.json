@@ -1,5 +1,5 @@
 {
-  "name": "pcf-reloader-standard",
+  "name": "pcf-hotswap-standard",
   "private": true,
   "scripts": {
     "build": "pcf-scripts build",

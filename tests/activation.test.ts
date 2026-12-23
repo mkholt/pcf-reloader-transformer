@@ -39,7 +39,7 @@ it.each([
 	['tspc', 'start']
 ])('leaves non-harness compilation unchanged: %s %s', (...args) => {
 	expect(compile(args)).toBe(original)
-	expect(log).toHaveBeenLastCalledWith('PCF Reloader disabled, skipping transformation')
+	expect(log).toHaveBeenLastCalledWith('PCF HotSwap disabled, skipping transformation')
 })
 
 it('honors explicit overrides in both directions', () => {

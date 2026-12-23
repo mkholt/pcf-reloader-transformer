@@ -1,5 +1,5 @@
 {
-  "name": "pcf-reloader-virtual",
+  "name": "pcf-hotswap-virtual",
   "private": true,
   "scripts": {
     "build": "pcf-scripts build",

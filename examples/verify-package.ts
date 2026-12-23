@@ -1,12 +1,12 @@
 // Type-check the built declarations on TS 5 and 6, then the installed tarball in
 // the isolated PCF project. Neither check should depend on ambient Node types.
 import type { TransformerFactory, SourceFile } from 'typescript'
-import transformer, { type IPluginConfig } from 'pcf-reloader-transformer'
-import { UpdateBuilder } from 'pcf-reloader-transformer/dist/injected'
-import { StandardControl } from 'pcf-reloader-transformer/dist/injected/controls/standardControl'
-import { ReactControl } from 'pcf-reloader-transformer/dist/injected/controls/reactControl'
-import { SocketIOConnection } from 'pcf-reloader-transformer/dist/injected/connect/socketio'
-import { WebSocketConnection } from 'pcf-reloader-transformer/dist/injected/connect/websocket'
+import transformer, { type IPluginConfig } from 'pcf-hotswap'
+import { UpdateBuilder } from 'pcf-hotswap/dist/injected'
+import { StandardControl } from 'pcf-hotswap/dist/injected/controls/standardControl'
+import { ReactControl } from 'pcf-hotswap/dist/injected/controls/reactControl'
+import { SocketIOConnection } from 'pcf-hotswap/dist/injected/connect/socketio'
+import { WebSocketConnection } from 'pcf-hotswap/dist/injected/connect/websocket'
 
 const options: IPluginConfig = { enabled: true }
 export const factory: TransformerFactory<SourceFile> = transformer(options)

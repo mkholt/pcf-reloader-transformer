@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="610" height="104" viewBox="0 0 610 104" role="img">
+  <title>PCF HotSwap</title>
+  <path fill="#7C3AED" fill-rule="evenodd" d="M21 18H39V39L57 57H86V81Q86 94 73 94H21Q8 94 8 81V31Q8 18 21 18ZM25 68V78H69V68Z"/>
+  <path fill="#F97316" d="M48 9H96V48H61L48 35Z"/>
+  <text x="121" y="78" font-family="Arial, Helvetica, sans-serif" font-size="76" letter-spacing="-3.5" font-weight="700" fill="#171329">PCF HotSwap</text>
+</svg>

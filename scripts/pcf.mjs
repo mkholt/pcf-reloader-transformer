@@ -26,7 +26,7 @@ function packCheckout() {
 // Resolve from the isolated installation, never through the checkout or sample paths.
 function checkPackage(tarball) {
 	const consumer = createRequire(join(cwd, 'package.json'))
-	const name = 'pcf-reloader-transformer'
+	const name = 'pcf-hotswap'
 	const installed = join(cwd, 'node_modules', name)
 	const manifest = consumer(`${name}/package.json`)
 	assert.equal(manifest.version, JSON.parse(readFileSync('package.json', 'utf8')).version)
@@ -66,7 +66,7 @@ try {
 			for (const [project, name] of [['standard', 'StandardText'], ['virtual', 'VirtualText']]) {
 				const bundle = readFileSync(join(cwd, project, 'out/controls', name, 'bundle.js'), 'utf8')
 				assert.ok(bundle.includes(`ReloadExamples.${name}`))
-				assert.doesNotMatch(bundle, /pcfConstructors|pcf-reloader|reloader-script|browser:reload|_reloaded_/)
+				assert.doesNotMatch(bundle, /pcfConstructors|pcf-hotswap|pcf-reloader|reloader-script|browser:reload|_reloaded_/)
 			}
 			console.log(`Both ${mode} build bundles are free of reload instrumentation.`)
 		}

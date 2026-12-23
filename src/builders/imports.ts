@@ -22,7 +22,7 @@ import {
 	toString,
 } from '../lib';
 
-const injectLibSource = "pcf-reloader-transformer/dist/injected"
+const injectLibSource = "pcf-hotswap/dist/injected"
 const controlLibSource = (control: ControlName) => {
 	switch (control) {
 	case "StandardControl": return `${injectLibSource}/controls/standardControl`
@@ -52,9 +52,9 @@ const createImport = (name: Identifier, source: string) =>
  * Build a namespace inmports for the injected code
  * 
  * ```
- * import * as _pcfReloadLib from "pcf-reloader-transformer/dist/injected"
- * import * as _pcfReloadControl from "pcf-reloader-transformer/dist/injected/controls/standardControl"
- * import * as _pcfReloadConnection from "pcf-reloader-transformer/dist/injected/connect/websocket"
+ * import * as _pcfReloadLib from "pcf-hotswap/dist/injected"
+ * import * as _pcfReloadControl from "pcf-hotswap/dist/injected/controls/standardControl"
+ * import * as _pcfReloadConnection from "pcf-hotswap/dist/injected/connect/websocket"
  * ```
  * @returns The import declaration for the injected code
  */

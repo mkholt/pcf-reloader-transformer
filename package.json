@@ -1,7 +1,7 @@
 {
-  "name": "pcf-reloader-transformer",
+  "name": "pcf-hotswap",
   "version": "0.0.0-development",
-  "description": "Automatic refreshing of PCF components when embedded on a model-driven App in Dynamics365",
+  "description": "Live reload PCF controls on model-driven forms without refreshing the page.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -46,7 +46,8 @@
     "ts",
     "transformer",
     "pcf",
-    "reloader",
+    "hot-reload",
+    "hotswap",
     "powerapps",
     "microsoft",
     "dynamics",

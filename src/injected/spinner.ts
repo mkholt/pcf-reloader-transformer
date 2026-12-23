@@ -11,7 +11,7 @@ const spinnerStyle = `
 		border-radius: 50%;
 		border-width: 1.5px;
 		border-style: solid;
-		border-color: rgb(0, 120, 212) rgb(199, 224, 244) rgb(199, 224, 244);
+		border-color: #7c3aed #ede9fe #ede9fe;
 		border-image: initial;
 		animation-name: reloader-spinner;
 		animation-duration: 1.3s;

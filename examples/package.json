@@ -1,5 +1,5 @@
 {
-  "name": "pcf-reloader-examples",
+  "name": "pcf-hotswap-examples",
   "private": true,
   "workspaces": [
     "standard",

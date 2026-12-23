@@ -40,7 +40,7 @@ export abstract class BaseControl<IInputs, IOutputs, TEvents, ControlType extend
 	protected params: ReloadParams<IInputs, TEvents>|undefined
 
 	constructor(className: string, connection: Connection, script: HTMLOrSVGScriptElement|null, showForceReload: boolean) {
-		log(`PCF Reloader initialized for ${className}`)
+		log(`PCF HotSwap initialized for ${className}`)
 		this.className = className
 		this._connection = connection
 		this._remoteUrl = bundleUrl(script)
