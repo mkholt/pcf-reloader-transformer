@@ -73,6 +73,12 @@ By default, the transformer activates only when `pcf-scripts` compiles the contr
 
 The command matters, not the npm script name, `NODE_ENV` or `--buildMode`. A harness command still injects if you pass a production build mode to it. Use a separate `pcf-scripts build --buildMode production` for deployment.
 
+### Power Apps grid customizers
+
+Use the same configuration for a virtual grid customizer as for other React controls. Configure the grid to use your deployed customizer, override the **customizer bundle** with Puddle or Fiddler, and run `pcf-scripts start watch`.
+
+PCF HotSwap detects the Microsoft template’s `init` registration through `context.factory.fireEvent(context.parameters.EventName.raw, ...)`. It updates `cellRendererOverrides` and `cellEditorOverrides` callbacks and re-renders mounted custom cells on save. The customizer’s own view stays unchanged, so there is no manual reload button. If you add or remove an override or switch to or from the grid’s default rendering, refresh the grid so it can select the appropriate callback again.
+
 ### Puddle (experimental)
 
 With a Puddle build that exposes the page API v1, you can test **without Fiddler**. No transformer setting is needed.

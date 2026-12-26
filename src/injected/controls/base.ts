@@ -117,6 +117,10 @@ export abstract class BaseControl<IInputs, IOutputs, TEvents, ControlType extend
 	protected abstract showSpinner(): void
 	protected abstract wrapContainer(container?: HTMLDivElement): HTMLDivElement|undefined
 
+	protected initContext(context: ComponentFramework.Context<IInputs, TEvents>) {
+		return context
+	}
+
 	/** Wrapped methods */
 	init(context: ComponentFramework.Context<IInputs, TEvents>, notifyOutputChanged?: () => void, state?: ComponentFramework.Dictionary, container?: HTMLDivElement): void {
 		const innerContainer = this.wrapContainer(container)
@@ -131,7 +135,7 @@ export abstract class BaseControl<IInputs, IOutputs, TEvents, ControlType extend
 		this._connection.Connect(this);
 
 		if (innerContainer) this.wrapped?.init(context, notifyOutputChanged, state, innerContainer)
-		else this.wrapped?.init(context, notifyOutputChanged, state)
+		else this.wrapped?.init(this.initContext(context), notifyOutputChanged, state)
 	}
 
 	// Preserve optionality for controls without bound outputs. Resolve against

@@ -88,6 +88,54 @@ describe('React Wrapper class', () => {
 		expect(wrapped.init).toHaveBeenCalledWith(context, noc, state)
 	})
 
+	it('refreshes retained grid callbacks and mounted cells without mounting updateView', () => {
+		type Overrides = Record<string, (value: string) => React.ReactElement | null | undefined>
+		type Registration = { cellRendererOverrides: Overrides, cellEditorOverrides: Overrides }
+		const fire = vi.fn<(name: string, payload: Registration) => void>()
+		const factory = Object.freeze({ fireEvent: fire })
+		const context = Object.assign(initMocks().context, {
+			parameters: { EventName: { raw: 'register-grid' } }, factory
+		})
+		const customizer = (version: string) => {
+			const wrapped = mockWrapped()
+			wrapped.updateView.mockReturnValue(<></>)
+			wrapped.init.mockImplementation(ctx => {
+				const grid = ctx as typeof context
+				grid.factory.fireEvent(grid.parameters.EventName.raw, {
+					cellRendererOverrides: { Text: value => value ? <span>{version}:{value}</span> : null },
+					cellEditorOverrides: { Text: value => value ? <input readOnly value={version + value} /> : undefined }
+				})
+			})
+			return wrapped
+		}
+		const first = customizer('one')
+		const reloader = new ReactControl('Grid', connectionMock, scriptTag(), true)
+		reloader.init(context)
+		const [event, registration] = fire.mock.calls[0]
+		expect(event).toBe('register-grid')
+		expect(reloader.updateView(context).type).toBe(React.Fragment)
+		expect(first.updateView).toHaveBeenCalledWith(context)
+		const render = registration.cellRendererOverrides.Text
+		const edit = registration.cellEditorOverrides.Text
+		expect(render('')).toBeNull()
+		expect(edit('')).toBeUndefined()
+		host.render(<>{render('row')}{edit('edit')}</>)
+		expect(screen.getByText('one:row')).toBeTruthy()
+		expect(screen.getByDisplayValue('oneedit')).toBeTruthy()
+
+		customizer('two')
+		reloader.reloadComponent()
+		act(() => { fireEvent.load(getScriptTag()) })
+		expect(first.destroy).toHaveBeenCalledOnce()
+		expect(screen.getByText('two:row')).toBeTruthy()
+		expect(screen.getByDisplayValue('twoedit')).toBeTruthy()
+		host.render(<>{render('next')}{edit('new')}</>)
+		expect(screen.getByText('two:next')).toBeTruthy()
+		expect(screen.getByDisplayValue('twonew')).toBeTruthy()
+		reloader.destroy()
+		expect(render('next')).toBeUndefined()
+	})
+
 	it('calls updateView and returns component', () => {
 		// Given
 		const currentScript = scriptTag()
