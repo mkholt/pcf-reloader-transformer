@@ -1,17 +1,34 @@
-import ts from 'typescript';
+import { win32 } from 'node:path';
+import * as ts from 'typescript';
 
 import { hasLibraryImport } from './builders';
 import { log } from './injected';
 import FilePrinter from './lib/filePrinter';
-import { IPluginConfig } from './pluginConfig';
+import type { IPluginConfig } from './pluginConfig';
 import { visitor } from './visitors';
 
-export default (opts: IPluginConfig) =>
-	(ctx: ts.TransformationContext) =>
+export type { IPluginConfig }
+
+// npm can invoke the .bin shim or the package's JS entry point. win32.basename
+// accepts both Windows and POSIX separators. Never infer this from `npm start`.
+function isHarnessMode(): boolean {
+	const [, cli, command, subcommand] = process.argv
+	if (!cli || command !== 'start') return false
+	if (!['pcf-scripts', 'pcf-scripts.js'].includes(win32.basename(cli))) return false
+	return !subcommand || subcommand === 'watch' || subcommand.startsWith('-')
+}
+
+export default (opts: IPluginConfig = {}): ts.TransformerFactory<ts.SourceFile> => {
+	if (!(opts.enabled ?? isHarnessMode())) {
+		if (opts.verbose) log('PCF HotSwap disabled, skipping transformation')
+		return () => sourceFile => sourceFile
+	}
+
+	return ctx =>
 		(sourceFile: ts.SourceFile) => {
 			// Check: Source has import declaration, if yes, we back off
 			if (hasLibraryImport(sourceFile)) {
-				if (opts.verbose) log("PCF Reloader already injected, skipping " + sourceFile.fileName)
+				if (opts.verbose) log("PCF HotSwap already injected, skipping " + sourceFile.fileName)
 				return sourceFile;
 			}
 
@@ -28,3 +45,4 @@ export default (opts: IPluginConfig) =>
 			// Then return updated source
 			return updatedSource
 		}
+}

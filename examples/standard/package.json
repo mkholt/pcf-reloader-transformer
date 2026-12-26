@@ -1,0 +1,14 @@
+{
+  "name": "pcf-hotswap-standard",
+  "private": true,
+  "scripts": {
+    "build": "pcf-scripts build",
+    "rebuild": "pcf-scripts rebuild",
+    "build:dev": "pcf-scripts build --buildMode development",
+    "build:production": "pcf-scripts build --buildMode production",
+    "start": "pcf-scripts start --pcfStartPath ../node_modules/pcf-start/bin/pcf-start.js",
+    "watch": "pcf-scripts start watch --pcfStartPath ../node_modules/pcf-start/bin/pcf-start.js",
+    "clean": "pcf-scripts clean",
+    "refreshTypes": "pcf-scripts refreshTypes"
+  }
+}

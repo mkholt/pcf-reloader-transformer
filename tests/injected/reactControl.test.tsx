@@ -1,20 +1,21 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import React from 'react';
+import { act } from 'react-dom/test-utils';
 
-import { mock } from 'jest-mock-extended';
+import { mock } from 'vitest-mock-extended';
 
 import {
 	fireEvent,
-	render,
 	screen,
-} from '@testing-library/react';
+} from '@testing-library/dom';
 
 import { GetBuilder } from '../../src/injected/builder';
 import { SocketIOConnection } from '../../src/injected/connect/socketio';
 import { ReactControl } from '../../src/injected/controls/reactControl';
+import { createReactHost } from '../utils/reactHost';
 import {
 	errorSpy,
 	getScriptTag,
@@ -24,32 +25,39 @@ import {
 	scriptTag,
 } from './control.base';
 
-jest.mock('../../src/injected/builder', () => ({
-	UpdateBuilder: jest.fn().mockName("UpdateBuilder"),
-	GetBuilder: jest.fn().mockName("GetBuilder")
+vi.mock('../../src/injected/builder', () => ({
+	UpdateBuilder: vi.fn().mockName("UpdateBuilder"),
+	GetBuilder: vi.fn().mockName("GetBuilder")
 }))
 
 
 describe('React Wrapper class', () => {
-	const getBuilderMock = GetBuilder as jest.Mock
+	const getBuilderMock = vi.mocked(GetBuilder)
 	const connectionMock = mock<SocketIOConnection>()
 
 	const mockWrapped = () => {
-		const updateViewMock = jest.fn<React.ReactElement<unknown, string | React.JSXElementConstructor<unknown>>, [ComponentFramework.Context<unknown>]>().mockName("updateView")
+		const updateViewMock = vi.fn<ComponentFramework.ReactControl<unknown, unknown>['updateView']>().mockName("updateView")
 		const inner = <div>Hello, wrapped!</div>
 		updateViewMock.mockReturnValue(inner)
 
 		const wrapped = mock<ComponentFramework.ReactControl<unknown, unknown>>({
 			updateView: updateViewMock
 		});
-		(GetBuilder as jest.Mock).mockReturnValue(() => wrapped)
+		getBuilderMock.mockReturnValue(() => wrapped)
 	
 		return wrapped
 	}
 
+	let host: ReturnType<typeof createReactHost>
+
+	beforeEach(() => {
+		host = createReactHost(document.body.appendChild(document.createElement('div')))
+	})
+
 	afterEach(() => {
-		jest.clearAllMocks()
-		jest.useRealTimers()
+		host.unmount()
+		vi.clearAllMocks()
+		vi.useRealTimers()
 		document.body.innerHTML = ''
 	})
 
@@ -61,7 +69,7 @@ describe('React Wrapper class', () => {
 		new ReactControl("COMPONENT_NAME", connectionMock, currentScript, true)
 
 		// Then
-		expect(GetBuilder).toBeCalledWith("COMPONENT_NAME")
+		expect(GetBuilder).toHaveBeenCalledWith("COMPONENT_NAME")
 	})
 
 	it('calls connect and init', () => {
@@ -76,8 +84,56 @@ describe('React Wrapper class', () => {
 		reloader.init(context, noc, state)
 
 		// Then
-		expect(connectionMock.Connect).toBeCalledWith(reloader)
-		expect(wrapped.init).toHaveBeenCalledWith(context, noc, state, undefined)
+		expect(connectionMock.Connect).toHaveBeenCalledWith(reloader)
+		expect(wrapped.init).toHaveBeenCalledWith(context, noc, state)
+	})
+
+	it('refreshes retained grid callbacks and mounted cells without mounting updateView', () => {
+		type Overrides = Record<string, (value: string) => React.ReactElement | null | undefined>
+		type Registration = { cellRendererOverrides: Overrides, cellEditorOverrides: Overrides }
+		const fire = vi.fn<(name: string, payload: Registration) => void>()
+		const factory = Object.freeze({ fireEvent: fire })
+		const context = Object.assign(initMocks().context, {
+			parameters: { EventName: { raw: 'register-grid' } }, factory
+		})
+		const customizer = (version: string) => {
+			const wrapped = mockWrapped()
+			wrapped.updateView.mockReturnValue(<></>)
+			wrapped.init.mockImplementation(ctx => {
+				const grid = ctx as typeof context
+				grid.factory.fireEvent(grid.parameters.EventName.raw, {
+					cellRendererOverrides: { Text: value => value ? <span>{version}:{value}</span> : null },
+					cellEditorOverrides: { Text: value => value ? <input readOnly value={version + value} /> : undefined }
+				})
+			})
+			return wrapped
+		}
+		const first = customizer('one')
+		const reloader = new ReactControl('Grid', connectionMock, scriptTag(), true)
+		reloader.init(context)
+		const [event, registration] = fire.mock.calls[0]
+		expect(event).toBe('register-grid')
+		expect(reloader.updateView(context).type).toBe(React.Fragment)
+		expect(first.updateView).toHaveBeenCalledWith(context)
+		const render = registration.cellRendererOverrides.Text
+		const edit = registration.cellEditorOverrides.Text
+		expect(render('')).toBeNull()
+		expect(edit('')).toBeUndefined()
+		host.render(<>{render('row')}{edit('edit')}</>)
+		expect(screen.getByText('one:row')).toBeTruthy()
+		expect(screen.getByDisplayValue('oneedit')).toBeTruthy()
+
+		customizer('two')
+		reloader.reloadComponent()
+		act(() => { fireEvent.load(getScriptTag()) })
+		expect(first.destroy).toHaveBeenCalledOnce()
+		expect(screen.getByText('two:row')).toBeTruthy()
+		expect(screen.getByDisplayValue('twoedit')).toBeTruthy()
+		host.render(<>{render('next')}{edit('new')}</>)
+		expect(screen.getByText('two:next')).toBeTruthy()
+		expect(screen.getByDisplayValue('twonew')).toBeTruthy()
+		reloader.destroy()
+		expect(render('next')).toBeUndefined()
 	})
 
 	it('calls updateView and returns component', () => {
@@ -90,13 +146,27 @@ describe('React Wrapper class', () => {
 
 		// When
 		const component = reloader.updateView(context)
-		render(component)
+		host.render(component)
 
 		// Then
 		expect(wrapped.updateView).toHaveBeenCalledWith(context)
 		expect(component).not.toBeNull()
 		expect(component).not.toBeUndefined()
-		screen.findByText("Hello, wrapped!")
+		screen.getByText("Hello, wrapped!")
+	})
+
+	it('renders subsequent PCF updateView results and forwards outputs', () => {
+		const wrapped = mockWrapped()
+		const reloader = new ReactControl('COMPONENT_NAME', connectionMock, scriptTag(), false)
+		const {context, noc, state} = initMocks()
+		reloader.init(context, noc, state)
+		host.render(reloader.updateView(context))
+		wrapped.updateView.mockReturnValue(<div>Updated</div>)
+		wrapped.getOutputs = () => ({ value: 'changed' })
+		host.render(reloader.updateView(context))
+		expect(screen.getByText('Updated')).toBeDefined()
+		expect(screen.queryByText('Hello, wrapped!')).toBeNull()
+		expect(reloader.getOutputs?.()).toEqual({ value: 'changed' })
 	})
 
 	it('calls disconnect and destroy', () => {
@@ -123,16 +193,16 @@ describe('React Wrapper class', () => {
 		reloader.init(context, noc, state)
 
 		const component = reloader.updateView(context)
-		render(component)
+		host.render(component)
 
-		jest.useFakeTimers().setSystemTime(999999999)
+		vi.useFakeTimers().setSystemTime(999999999)
 
 		// When
-		reloader.reloadComponent()
+		act(() => reloader.reloadComponent())
 
 		// Then
 		expect(wrapped.destroy).toHaveBeenCalled()
-		screen.findByText("Reloading...")
+		expect(screen.getByRole("status").textContent).toContain("Reloading...")
 
 		const newScriptTag = getScriptTag()
 		expect(newScriptTag.src).toBe(currentScript.src + "#999999999")
@@ -147,12 +217,12 @@ describe('React Wrapper class', () => {
 		reloader.init(context, noc, state, container)
 
 		// When
-		jest.useFakeTimers().setSystemTime(1000)
+		vi.useFakeTimers().setSystemTime(1000)
 		reloader.reloadComponent()
 		const newScriptTag = getScriptTag()
 		expect(newScriptTag.src).toBe(currentScript.src + "#1000")
 
-		jest.setSystemTime(2000)
+		vi.setSystemTime(2000)
 		reloader.reloadComponent()
 
 		// Then
@@ -182,7 +252,7 @@ describe('React Wrapper class', () => {
 
 		// Then
 		expect(GetBuilder).toHaveBeenCalledTimes(2)
-		expect(newWrapped.init).toHaveBeenCalledWith(newContext, noc, state, undefined)
+		expect(newWrapped.init).toHaveBeenCalledWith(newContext, noc, state)
 		expect(newWrapped.updateView).toHaveBeenCalledWith(newContext)
 		expect(logSpy).toHaveBeenCalledWith(`Replacing wrapped instance of COMPONENT_NAME`)
 	})
@@ -194,17 +264,17 @@ describe('React Wrapper class', () => {
 
 		const {context, noc, state} = initMocks()
 		reloader.init(context, noc, state)
-		const { getByRole } = render(reloader.updateView(context))
+		host.render(reloader.updateView(context))
 
-		jest.useFakeTimers().setSystemTime(1000)
+		vi.useFakeTimers().setSystemTime(1000)
 
-		reloader.reloadComponent()
+		act(() => reloader.reloadComponent())
 
 		const newScriptTag = getScriptTag()
-		jest.setSystemTime(2000)
+		vi.setSystemTime(2000)
 
 		// When
-		fireEvent(newScriptTag, new Event("error"))
+		act(() => { fireEvent(newScriptTag, new Event("error")) })
 
 		// Then
 		expect(newScriptTag.src).toBe(currentScript.src + "#1000")
@@ -212,11 +282,9 @@ describe('React Wrapper class', () => {
 		expect(logSpy).not.toHaveBeenCalledWith(`Replacing wrapped instance of COMPONENT_NAME`)
 		expect(errorSpy).toHaveBeenCalledWith("An error occurred loading the COMPONENT_NAME component:", undefined)
 
-		jest.advanceTimersToNextTimer()
+		expect(screen.getByRole("alert").textContent).toContain("An error occurred loading the component")
 
-		expect(getByRole("alert")).toHaveTextContent("An error occurred loading the component")
-
-		fireEvent.click(screen.getByText("Try again"))
+		act(() => { fireEvent.click(screen.getByText("Try again")) })
 
 		const finalScriptTag = getScriptTag()
 		expect(finalScriptTag.src).toBe(currentScript.src + "#2000")
@@ -230,18 +298,18 @@ describe('React Wrapper class', () => {
 		const {context, noc, state} = initMocks()
 		reloader.init(context, noc, state)
 
-		render(reloader.updateView(context))
+		host.render(reloader.updateView(context))
 
-		jest.useFakeTimers().setSystemTime(1000)
-		const reloadButton = screen.getByTitle("Refresh component")
+		vi.useFakeTimers().setSystemTime(1000)
+		const reloadButton = screen.getByRole("button", { name: "Refresh component" })
 		
 		// When
-		fireEvent.click(reloadButton)
+		act(() => { fireEvent.click(reloadButton) })
 
 		// Then
 		const newScriptTag = getScriptTag()
 		expect(newScriptTag.src).toBe(currentScript.src + "#1000")
-		screen.findByText("Reloading...")
+		expect(screen.getByRole("status").textContent).toContain("Reloading...")
 	})
 
 	it('does not render reload button if show force reload is false', () => {
@@ -254,11 +322,11 @@ describe('React Wrapper class', () => {
 		reloader.init(context, noc, state)
 
 		// When
-		render(reloader.updateView(context))
+		host.render(reloader.updateView(context))
 
 		// Then
-		expect(screen.queryByTitle("Refresh")).toBeNull()
-		expect(wrapped.init).toBeCalledWith(context, noc, state, undefined)
+		expect(screen.queryByRole("button", { name: "Refresh component" })).toBeNull()
+		expect(wrapped.init).toHaveBeenCalledWith(context, noc, state)
 	})
 
 	it('aborts if reloading without init', () => {
@@ -338,6 +406,6 @@ describe('React Wrapper class', () => {
 		reloader.destroy()
 
 		// Then
-		expect(GetBuilder).toBeCalledTimes(1)
+		expect(GetBuilder).toHaveBeenCalledTimes(1)
 	})
 })

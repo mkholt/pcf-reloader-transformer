@@ -5,10 +5,8 @@ const timestamp = () => {
 	})
 }
 
-const prefix = () => ["[" + timestamp() + "]", "[pcf-reloader]"]
+const prefix = () => ["[" + timestamp() + "]", "[pcf-hotswap]"]
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const log = (...args: any) => console.log(...prefix(), ...args)
+export const log = (...args: unknown[]) => console.log(...prefix(), ...args)
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const error = (...args: any) => console.error(...prefix(), ...args)
+export const error = (...args: unknown[]) => console.error(...prefix(), ...args)

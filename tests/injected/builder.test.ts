@@ -1,11 +1,11 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
 
 import {
 	mock,
 	mockClear,
-} from 'jest-mock-extended';
+} from 'vitest-mock-extended';
 
 import {
 	GetBuilder,
@@ -13,17 +13,18 @@ import {
 } from '../../src/injected/builder';
 import * as logger from '../../src/injected/logger';
 
-const logSpy = jest.spyOn(logger, 'log').mockImplementation().mockName('log')
+const logSpy = vi.spyOn(logger, 'log').mockImplementation(() => {}).mockName('log')
 
 describe("Builder function", () => {
-	const getConstructors = jest.fn<undefined|Record<string, (() => ComponentFramework.StandardControl<unknown, unknown>)|undefined>, []>()
-	const setConstructors = jest.fn<void, [Record<string, (() => ComponentFramework.StandardControl<unknown, unknown>)|undefined>]>()
+	type Constructors = Record<string, (() => ComponentFramework.StandardControl<unknown, unknown>) | undefined>
+	const getConstructors = vi.fn<() => Constructors | undefined>()
+	const setConstructors = vi.fn<(value: Constructors) => void>()
 
 	const component = mock<ComponentFramework.StandardControl<unknown, unknown>>({
-		init: jest.fn(),
-		updateView: jest.fn()
+		init: vi.fn(),
+		updateView: vi.fn()
 	})
-	const builder = jest.fn().mockName("COMPONENT_BUILDER")
+	const builder = vi.fn().mockName("COMPONENT_BUILDER")
 
 	beforeAll(() => {
 		Object.defineProperty(global.window, "pcfConstructors", {
@@ -39,38 +40,38 @@ describe("Builder function", () => {
 
 	afterEach(() => {
 		mockClear(component)
-		jest.clearAllMocks()
+		vi.clearAllMocks()
 	})
 
 	it('stores builder function in window', () => {
 		// Given
 		getConstructors.mockReturnValueOnce(undefined)
-		const builder = jest.fn().mockName("builder")
+		const builder = vi.fn().mockName("builder")
 
 		// When
 		UpdateBuilder("<component>", builder)
 
 		// Then
-		expect(setConstructors).toBeCalledWith({ "<component>": builder })
-		expect(logSpy).toBeCalledWith("Updating builder function for <component>")
+		expect(setConstructors).toHaveBeenCalledWith({ "<component>": builder })
+		expect(logSpy).toHaveBeenCalledWith("Updating builder function for <component>")
 	})
 
 	it('overwrites the existing function', () => {
 		// Given
-		const oldBuilder = jest.fn().mockName("oldBuilder")
+		const oldBuilder = vi.fn().mockName("oldBuilder")
 		getConstructors.mockReturnValueOnce({ "<component>": oldBuilder })
 
 		// When
 		UpdateBuilder("<component>", builder)
 
 		// Then
-		expect(setConstructors).toBeCalledWith({ "<component>": builder })
-		expect(logSpy).toBeCalledWith("Updating builder function for <component>")
+		expect(setConstructors).toHaveBeenCalledWith({ "<component>": builder })
+		expect(logSpy).toHaveBeenCalledWith("Updating builder function for <component>")
 	})
 
 	it('can retrieve a builder function', () => {
 		// Given
-		const mockBuilder = jest.fn().mockName("builder")
+		const mockBuilder = vi.fn().mockName("builder")
 		getConstructors.mockReturnValueOnce({ "<component>": mockBuilder})
 
 		// When
@@ -82,10 +83,10 @@ describe("Builder function", () => {
 
 	it('can handle multiple components', () => {
 		// Given
-		const mockBuilder = jest.fn().mockName("builder")
+		const mockBuilder = vi.fn().mockName("builder")
 		getConstructors.mockReturnValueOnce({
 			"<component>": mockBuilder,
-			"WRONG": jest.fn().mockName("WRONG_BUILDER")
+			"WRONG": vi.fn().mockName("WRONG_BUILDER")
 		})
 
 		// When

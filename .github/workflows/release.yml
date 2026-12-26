@@ -1,18 +1,105 @@
-name: Publish Package to npmjs
+name: Release
+
 on:
-  release:
-    types: [created]
+  push:
+    tags: ['v*']
+
+# Serialize tags so a slower run cannot move a dist-tag backwards.
+concurrency: npm-release
+
+permissions:
+  contents: read
+
 jobs:
-  build:
+  verify:
+    if: github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.release.outputs.channel }}
+      artifact: ${{ steps.pack.outputs.artifact-id }}
     steps:
-      - uses: actions/checkout@v2
-      # Setup .npmrc file to publish to npm
-      - uses: actions/setup-node@v2
+      - uses: actions/checkout@v7
         with:
-          node-version: '16.x'
-          registry-url: 'https://registry.npmjs.org'
-      - run: npm ci
-      - run: npm publish
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Validate tag and generate release notes and changelog
+        id: release
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | {tag_name, published_at, body} | @json' \
+            | node scripts/release.mjs
+      - name: Stamp package and lockfile in the runner only
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --ignore-scripts
+      - run: npm run sample
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Pack once and test that tarball in both PCF projects
+        shell: bash
+        run: |
+          tarball=$(npm pack --ignore-scripts --silent)
+          tar -xOf "$tarball" package/CHANGELOG.md | cmp - CHANGELOG.md
+          PCF_RELEASE_TARBALL="$tarball" npm run verify:pcf
+      - uses: actions/upload-artifact@v7
+        id: pack
+        with:
+          name: release-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            *.tgz
+            CHANGELOG.md
+            release-notes.md
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact }}
+          merge-multiple: true
+      - name: Publish verified tarball via npm trusted publishing
+        env:
+          CHANNEL: ${{ needs.verify.outputs.channel }}
+        run: npm publish ./*.tgz --tag "$CHANNEL" --access public --provenance --ignore-scripts
+
+  github-release:
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact }}
+          merge-multiple: true
+      - name: Create GitHub Release for the existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.verify.outputs.channel }}
+        shell: bash
+        run: |
+          flags=(--latest)
+          if [[ "$CHANNEL" == next ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" ./*.tgz CHANGELOG.md \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file release-notes.md "${flags[@]}"

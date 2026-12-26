@@ -7,6 +7,7 @@ import {
 	isTypeReferenceNode,
 	SourceFile,
 	SyntaxKind,
+	TypeNode,
 } from 'typescript';
 
 import {
@@ -21,7 +22,7 @@ import {
 	toString,
 } from '../lib';
 
-const injectLibSource = "pcf-reloader-transformer/dist/injected"
+const injectLibSource = "pcf-hotswap/dist/injected"
 const controlLibSource = (control: ControlName) => {
 	switch (control) {
 	case "StandardControl": return `${injectLibSource}/controls/standardControl`
@@ -39,7 +40,6 @@ const connectionLibSource = (connection: ConnectionName) => {
 const createImport = (name: Identifier, source: string) =>
 	factory.createImportDeclaration(
 		undefined,
-		undefined,
 		factory.createImportClause(
 			false,
 			undefined,
@@ -52,9 +52,9 @@ const createImport = (name: Identifier, source: string) =>
  * Build a namespace inmports for the injected code
  * 
  * ```
- * import * as _pcfReloadLib from "pcf-reloader-transformer/dist/injected"
- * import * as _pcfReloadControl from "pcf-reloader-transformer/dist/injected/controls/standardControl"
- * import * as _pcfReloadConnection from "pcf-reloader-transformer/dist/injected/connect/websocket"
+ * import * as _pcfReloadLib from "pcf-hotswap/dist/injected"
+ * import * as _pcfReloadControl from "pcf-hotswap/dist/injected/controls/standardControl"
+ * import * as _pcfReloadConnection from "pcf-hotswap/dist/injected/connect/websocket"
  * ```
  * @returns The import declaration for the injected code
  */
@@ -85,8 +85,7 @@ export const hasLibraryImport = (sourceFile: SourceFile) => {
 
 export type ControlHeritage = {
 	controlType: ControlName
-	input: string
-	output: string
+	typeArguments: readonly TypeNode[]
 }
 
 export const getParameterNames = (node: ClassDeclaration): ControlHeritage|undefined => {
@@ -98,23 +97,13 @@ export const getParameterNames = (node: ClassDeclaration): ControlHeritage|undef
 	const actualControlType = clause.types.find(t => [standardControl, reactControl].includes(t.expression.getText()))
 	if (!actualControlType) return undefined
 
-	// The control takes 2 parameters
-	if (actualControlType.typeArguments?.length != 2) return undefined
+	// PCF optionally supplies a third type argument for manifest events.
+	const args = actualControlType.typeArguments
+	if (!args || (args.length !== 2 && args.length !== 3)) return undefined
+	if (!isTypeReferenceNode(args[0]) || !isTypeReferenceNode(args[1])) return undefined
 
-	// The parameters must be type references
-	const [input, output] = actualControlType.typeArguments
-	if (!isTypeReferenceNode(input) || !isTypeReferenceNode(output)) return undefined
-
-	// Map the control type
-	const controlTypeName = actualControlType.expression.getText()
-	const controlType: ControlName = standardControl === controlTypeName
-		? "StandardControl"
-		: "ReactControl"
-
-	// Return the names of the type references
 	return {
-		controlType: controlType,
-		input: input.getText(),
-		output: output.getText()
+		controlType: actualControlType.expression.getText() === standardControl ? 'StandardControl' : 'ReactControl',
+		typeArguments: args
 	}
 }

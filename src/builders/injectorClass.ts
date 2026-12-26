@@ -49,10 +49,7 @@ export function getConnectionInfo(opts: IPluginConfig): ConnectionInfo {
 
 export function buildClass(className: string, parameters: ControlHeritage, opts: IPluginConfig, connectionInfo: ConnectionInfo): ClassDeclaration {
 	const heritage = factory.createHeritageClause(SyntaxKind.ExtendsKeyword, [
-		factory.createExpressionWithTypeArguments(accessControl(parameters.controlType), [
-			factory.createTypeReferenceNode(id(parameters.input)),
-			factory.createTypeReferenceNode(id(parameters.output))
-		])
+		factory.createExpressionWithTypeArguments(accessControl(parameters.controlType), parameters.typeArguments)
 	])
 
 	const debuggerCall = opts.debug ? [factory.createDebuggerStatement()] : []
@@ -67,7 +64,7 @@ export function buildClass(className: string, parameters: ControlHeritage, opts:
 	const superCall = stmt(call(factory.createSuper(), classNameString, access(connectionConstName), access(currentScriptName), showForceReload))
 
 	const members = [
-		factory.createConstructorDeclaration(undefined, undefined, [], factory.createBlock([
+		factory.createConstructorDeclaration(undefined, [], factory.createBlock([
 			...debuggerCall,
 			connectionVar,
 			superCall
@@ -75,7 +72,6 @@ export function buildClass(className: string, parameters: ControlHeritage, opts:
 	]
 
 	const classDeclaration = factory.createClassDeclaration(
-		undefined,
 		[factory.createModifier(SyntaxKind.ExportKeyword)],
 		className,
 		undefined,

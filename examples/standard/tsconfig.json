@@ -1,0 +1,8 @@
+{
+  "extends": "../node_modules/pcf-scripts/tsconfig_base.json",
+  "compilerOptions": {
+    "types": ["powerapps-component-framework", "react"],
+    "plugins": [{"transform": "pcf-hotswap", "type": "config"}]
+  },
+  "exclude": ["out", "node_modules"]
+}

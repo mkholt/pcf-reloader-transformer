@@ -1,4 +1,4 @@
-import { mock } from 'jest-mock-extended';
+import { mock } from 'vitest-mock-extended';
 
 import {
 	getByTestId,
@@ -7,8 +7,8 @@ import {
 
 import * as logger from '../../src/injected/logger';
 
-export const logSpy = jest.spyOn(logger, 'log').mockImplementation().mockName('log')
-export const errorSpy = jest.spyOn(logger, 'error').mockImplementation().mockName('error')
+export const logSpy = vi.spyOn(logger, 'log').mockImplementation(() => {}).mockName('log')
+export const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {}).mockName('error')
 
 export const scriptTag = (src?: string) => {
 	const scriptWrapper = document.createElement("div")
@@ -28,7 +28,7 @@ export const queryScriptTag = (): HTMLScriptElement|null => queryByTestId<HTMLSc
 
 export const initBaseMocks = () => {
 	const context = mock<ComponentFramework.Context<unknown>>()
-	const noc = jest.fn().mockName("notifyOutputChanged")
+	const noc = vi.fn().mockName("notifyOutputChanged")
 	const state = mock<ComponentFramework.Dictionary>()
 
 	return {context, noc, state}

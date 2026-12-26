@@ -103,7 +103,7 @@ dist
 # TernJS port file
 .tern-port
 
-# Jest Coverage Reports
+# Test coverage reports
 reports/
 
 # Sample generated files
@@ -114,3 +114,9 @@ samples/out/
 
 # Ignore .vscode
 .vscode
+
+# PCF reference projects
+examples/*/out/
+examples/*/*/generated/
+examples/*/obj/
+examples/*/bin/

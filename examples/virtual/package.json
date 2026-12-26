@@ -1,0 +1,22 @@
+{
+  "name": "pcf-hotswap-virtual",
+  "private": true,
+  "scripts": {
+    "build": "pcf-scripts build",
+    "rebuild": "pcf-scripts rebuild",
+    "build:dev": "pcf-scripts build --buildMode development",
+    "build:production": "pcf-scripts build --buildMode production",
+    "start": "pcf-scripts start --pcfStartPath ../node_modules/pcf-start/bin/pcf-start.js",
+    "watch": "pcf-scripts start watch --pcfStartPath ../node_modules/pcf-start/bin/pcf-start.js",
+    "clean": "pcf-scripts clean",
+    "refreshTypes": "pcf-scripts refreshTypes"
+  },
+  "dependencies": {
+    "@fluentui/react": "8.121.1",
+    "react": "16.14.0",
+    "react-dom": "16.14.0"
+  },
+  "devDependencies": {
+    "@types/react-dom": "16.9.25"
+  }
+}

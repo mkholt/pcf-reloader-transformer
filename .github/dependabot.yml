@@ -1,0 +1,69 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      lint:
+        patterns: ['eslint', '@eslint/*', '@stylistic/*', 'typescript-eslint', 'globals']
+        update-types: [minor, patch]
+      tests:
+        patterns: ['vitest', '@vitest/*', 'vitest-mock-extended', 'mock-socket', 'jsdom', '@testing-library/dom']
+        update-types: [minor, patch]
+    # Review PCF peers separately. Compiler majors require a matching patcher and CI matrix.
+    ignore:
+      # Platform React and its types move with the PCF manifest, not independently.
+      - dependency-name: react
+        update-types: ['version-update:semver-major']
+      - dependency-name: react-dom
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/react*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: ts-patch
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+
+  # The examples lockfile covers both PCF workspaces.
+  - package-ecosystem: npm
+    directory: /examples
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      example-lint:
+        patterns: ['eslint', '@eslint/*', 'typescript-eslint']
+        update-types: [minor, patch]
+    # pcf-scripts 1.51.1 supports only ESLint 8/9 and TypeScript 4/5.
+    ignore:
+      # The virtual example must match the exact platform library in its manifest.
+      - dependency-name: '@fluentui/react'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
+      # Platform React and its types move with the PCF manifest, not independently.
+      - dependency-name: react
+        update-types: ['version-update:semver-major']
+      - dependency-name: react-dom
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/react*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: ts-patch
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]

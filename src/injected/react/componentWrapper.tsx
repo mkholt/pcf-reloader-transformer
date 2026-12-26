@@ -1,15 +1,8 @@
 import * as React from 'react';
 
-import { initializeIcons } from '@fluentui/react';
-import {
-	IconButton,
-	MessageBarButton,
-} from '@fluentui/react/lib-commonjs/Button';
-import {
-	MessageBar,
-	MessageBarType,
-} from '@fluentui/react/lib-commonjs/MessageBar';
-import { Spinner } from '@fluentui/react/lib-commonjs/Spinner';
+import ReloadButton from '../reloadButton';
+import ReloadError from '../reloadError';
+import Spinner from '../spinner';
 
 export type ComponentWrapperProps = {
 	component?: React.ReactElement
@@ -29,9 +22,6 @@ export type ComponentWrapperState = {
 	mode: ComponentMode
 }
 
-// Initialize the icons (used for the spinner and refresh), but disable warning about already initialized
-initializeIcons(undefined, { disableWarnings: true });
-
 export class ComponentWrapper extends React.Component<ComponentWrapperProps, ComponentWrapperState> {
 	constructor(props: ComponentWrapperProps) {
 		super(props)
@@ -42,20 +32,31 @@ export class ComponentWrapper extends React.Component<ComponentWrapperProps, Com
 		}
 	}
 
+	public componentDidUpdate(previous: ComponentWrapperProps): void {
+		// A regular PCF updateView delivers a new element through props, while
+		// an asynchronous reload replaces the element through state.
+		if (previous.component !== this.props.component && this.state.mode === ComponentMode.Component) {
+			this.setState({ component: this.props.component })
+		}
+	}
+
+	// React owns the hosts; all reloader UI comes from the shared native renderers.
+	private mountReloadButton = (host: HTMLDivElement | null) => {
+		host?.replaceChildren(ReloadButton(() => this.props.onReload()))
+	}
+
+	private mountSpinner = (host: HTMLDivElement | null) => {
+		host?.replaceChildren(Spinner(this.props.showForceReload))
+	}
+
+	private mountError = (host: HTMLDivElement | null) => {
+		host?.replaceChildren(ReloadError(this.props.componentName, this.props.showForceReload, () => this.props.onReload()))
+	}
+
 	public render(): React.ReactNode {
 		return (
 			<div style={{ position: 'relative' }}>
-				{this.props.showForceReload && (
-					<IconButton
-						title='Refresh component'
-						style={{
-							position: "absolute",
-							top: "1px",
-							left: "1px"
-						}}
-						iconProps={{iconName: 'refresh'}}
-						onClick={this.props.onReload} />
-				)}
+				{this.props.showForceReload && <div ref={this.mountReloadButton} />}
 				{this.getInner()}
 			</div>
 		)
@@ -66,17 +67,9 @@ export class ComponentWrapper extends React.Component<ComponentWrapperProps, Com
 		case ComponentMode.Component:
 			return this.state.component
 		case ComponentMode.Spinner:
-			return <Spinner labelPosition='left' label="Reloading..." />
+			return <div key="spinner" ref={this.mountSpinner} />
 		case ComponentMode.Error:
-			return <MessageBar
-				messageBarType={MessageBarType.error}
-				actions={
-					<div>
-						<MessageBarButton onClick={this.props.onReload}>Try again</MessageBarButton>
-					</div>
-				} isMultiline={false}>
-				An error occurred loading the component {this.props.componentName} - see console for details
-			</MessageBar>
+			return <div key="error" ref={this.mountError} />
 		}
 	}
 }
