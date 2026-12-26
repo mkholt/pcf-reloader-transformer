@@ -58,7 +58,7 @@
   "author": "mkholt <github@t-hawk.com>",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mkholt/pcf-reloader-transformer.git"
+    "url": "https://github.com/mkholt/pcf-hotswap.git"
   },
   "license": "MIT",
   "devDependencies": {
