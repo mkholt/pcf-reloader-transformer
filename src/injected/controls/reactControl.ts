@@ -10,6 +10,7 @@ import ComponentWrapper, {
 	ComponentWrapperProps,
 	ComponentWrapperState,
 } from '../react/componentWrapper';
+import { GridCustomizer } from '../react/gridCustomizer';
 import { BaseControl } from './base';
 
 type ComponentType<IInputs, IOutputs, TEvents> = ComponentFramework.ReactControl<IInputs, IOutputs, TEvents>
@@ -17,10 +18,20 @@ type ComponentType<IInputs, IOutputs, TEvents> = ComponentFramework.ReactControl
 export class ReactControl<IInputs, IOutputs, TEvents = ComponentFramework.IEventBag>
 	extends BaseControl<IInputs, IOutputs, TEvents, ComponentType<IInputs, IOutputs, TEvents>>
 	implements ComponentType<IInputs, IOutputs, TEvents> {
+	private grid = new GridCustomizer()
 	private _componentRef: ComponentWrapper|null = null
 
 	constructor(className: string, connection: Connection, script: HTMLOrSVGScriptElement|null, showForceReload: boolean) {
 		super(className, connection, script, showForceReload)
+	}
+
+	protected initContext(context: ComponentFramework.Context<IInputs, TEvents>) {
+		return this.grid.initContext(context)
+	}
+
+	destroy(): void {
+		this.grid.destroy()
+		super.destroy()
 	}
 
 	updateView(context: ComponentFramework.Context<IInputs, TEvents>): React.ReactElement {
@@ -30,7 +41,8 @@ export class ReactControl<IInputs, IOutputs, TEvents = ComponentFramework.IEvent
 		}
 
 		const component = this.wrapped?.updateView(context)
-		
+		if (this.grid.registered) return component ?? React.createElement(React.Fragment)
+
 		const props: ComponentWrapperProps = {
 			componentName: this.className,
 			component: component,
@@ -53,7 +65,7 @@ export class ReactControl<IInputs, IOutputs, TEvents = ComponentFramework.IEvent
 
 		// The new instance was initialized, call it with the last known state of the component
 		const { context, notifyOutputChanged, state } = this.params
-		wrapped.init(context, notifyOutputChanged, state)
+		wrapped.init(this.initContext(context), notifyOutputChanged, state)
 		const component = wrapped.updateView(context)
 
 		// Set the state of the wrapper component to update the component and disable the spinner
